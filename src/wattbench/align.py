@@ -341,12 +341,22 @@ def align_cell(
 def measurement_arrays(
     df: pd.DataFrame,
     manifest: dict[str, Any],
-    alignment: AlignmentResult,
+    alignment: AlignmentResult | None,
 ) -> dict[str, np.ndarray]:
-    """Return NVML and drift-corrected sensor arrays inside the measurement window."""
+    """Return NVML and drift-corrected sensor arrays inside the measurement window.
+
+    ``alignment`` is ``None`` for runs without an external sensor.
+    """
     regions = manifest["regions"]
     w0, w1 = int(regions["measure_start"]), int(regions["measure_end"])
     nvml = df[(df["source"] == "nvml") & (df["timestamp_ns"] >= w0) & (df["timestamp_ns"] <= w1)]
+    if alignment is None:
+        return {
+            "t_nvml_ns": nvml["timestamp_ns"].to_numpy(dtype=np.int64),
+            "p_nvml": nvml["power_w"].to_numpy(dtype=np.float64),
+            "t_sensor_ns": np.array([], dtype=np.float64),
+            "p_sensor": np.array([], dtype=np.float64),
+        }
     sensor = df[df["source"] == "sensor"]
     aligned = correct_sensor_times(
         sensor["timestamp_ns"].to_numpy(dtype=np.int64),

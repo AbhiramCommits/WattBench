@@ -1,0 +1,39 @@
+# Real GPU, NVML power only, board left at its own power limit and clocks.
+run:
+  name: gpu-nvml-default
+  seed: 20261222
+  out_dir: runs
+
+sampling:
+  gpu_hz: 20
+  sensor_hz: 50
+  align_grid_hz: 20
+  bias_threshold_pct: 5.0
+
+gpu:
+  mode: hardware
+  index: 0
+
+sensor:
+  mode: none
+
+sweep:
+  control: false
+  power_limits_w: [0]   # replaced at start by the limit the driver reports
+  clock_points:
+    - {min_mhz: 0, max_mhz: 0, label: unlocked}
+  repeats: 5
+  soak_seconds: 30
+  soak_timeout_s: 60
+  soak_slope_c_per_s: 0.05
+  lead_in_seconds: 3
+  idle_baseline_seconds: 8
+  measure_seconds: 20
+  randomized: true
+  outlier_z: 3.5
+  settle_seconds: 0.5
+
+workloads:
+  - {name: ai_inference, domain: ai, duration_s: 20}
+  - {name: proviz_render, domain: proviz, duration_s: 20}
+  - {name: gaming_proxy, domain: gaming, duration_s: 20}

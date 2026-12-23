@@ -79,11 +79,11 @@ class Efficiency(BaseModel):
     work_units: int
     unit_name: str
     energy_j_nvml: float
-    energy_j_sensor: float
+    energy_j_sensor: float | None = None
     work_per_joule_nvml: float
-    work_per_joule_sensor: float
+    work_per_joule_sensor: float | None = None
     perf_per_watt_nvml: float
-    perf_per_watt_sensor: float
+    perf_per_watt_sensor: float | None = None
     idle_subtracted_energy_j_nvml: float | None = None
     idle_subtracted_energy_j_sensor: float | None = None
     idle_subtracted_work_per_joule_nvml: float | None = None
@@ -91,7 +91,7 @@ class Efficiency(BaseModel):
     idle_power_nvml_w: float | None = None
     idle_power_sensor_w: float | None = None
     mean_power_nvml_w: float
-    mean_power_sensor_w: float
+    mean_power_sensor_w: float | None = None
     duration_s: float
 
 
@@ -126,7 +126,7 @@ class RepeatRecord(BaseModel):
     wall_s: float
     throughput_per_s: float
     nvml_power_w: float
-    sensor_power_w: float
+    sensor_power_w: float | None = None
     sm_clock_mhz: float
     mem_clock_mhz: float
     temp_c: float
@@ -135,7 +135,7 @@ class RepeatRecord(BaseModel):
     sensor_baseline_w: float | None = None
     raw_csv: str | None = None
     efficiency: Efficiency | None = None
-    alignment: AlignmentMetrics
+    alignment: AlignmentMetrics | None = None
 
 
 class RejectedOutlier(BaseModel):
@@ -192,7 +192,7 @@ class ResultsDoc(BaseModel):
     generated_utc: str
     run: RunMetadata
     provenance: dict[str, Any]
-    alignment: AlignmentSummary
+    alignment: AlignmentSummary | None = None
     cells: list[CellResult]
     analysis: dict[str, Any] | None = None
 

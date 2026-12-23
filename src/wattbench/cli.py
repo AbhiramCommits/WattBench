@@ -124,7 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     d = sub.add_parser("devices", help="detect and describe GPU + power-sensor backends")
     d.add_argument("--config", default=_default_config(), help="rig config YAML")
     d.add_argument("--gpu", choices=["auto", "hardware", "synthetic"], default=None)
-    d.add_argument("--sensor", choices=["auto", "hardware", "synthetic"], default=None)
+    d.add_argument("--sensor", choices=["auto", "hardware", "synthetic", "none"], default=None)
     d.set_defaults(func=cmd_devices)
 
     s = sub.add_parser("sweep", help="run a power-limit / clock sweep")
