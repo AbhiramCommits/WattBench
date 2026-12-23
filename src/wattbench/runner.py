@@ -91,6 +91,11 @@ def _package_versions() -> dict[str, str]:
     return versions
 
 
+def _process_name(command: str) -> str:
+    """Drop the directory of an absolute path; kernel names like kworker/0:1 stay whole."""
+    return os.path.basename(command) if command.startswith("/") else command
+
+
 def _top_processes(limit: int = 5) -> list[dict[str, Any]]:
     """Top background processes by CPU, captured at sweep start."""
     try:
@@ -110,7 +115,7 @@ def _top_processes(limit: int = 5) -> list[dict[str, Any]]:
                 cpu = float(parts[0])
             except ValueError:
                 continue
-            rows.append({"cpu_pct": cpu, "command": parts[1][:120]})
+            rows.append({"cpu_pct": cpu, "command": _process_name(parts[1])[:120]})
         rows.sort(key=lambda r: r["cpu_pct"], reverse=True)
         return rows[:limit]
     except Exception:

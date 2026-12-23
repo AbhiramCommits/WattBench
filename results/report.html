@@ -134,9 +134,9 @@ workloads:
 <ul><li>Measurement source: <strong>synthetic</strong></li><li>GPU: Synthetic Phoenix X24 (emulated) (synthetic backend, driver synthetic-1.0)</li><li>Sensor: synthetic-ina219 on synthetic://ina219, shunt 0.005 Ω</li><li>Host: Abhirams-MacBook-Air.local, macOS-27.2.1-arm64-arm-64bit, 8 CPUs</li><li>Versions: PyYAML 6.0.3, matplotlib 3.11.2, numpy 2.4.6, pandas 3.1.1, pydantic 2.14.3, pynvml 13.0.1, pyserial 3.5, python 3.11.14, wattbench 0.1.0</li><li>Git commit: beaf8e6 (dirty=True)</li><li>Config hash: 149fcf028321490a</li><li>Captured: 2026-11-12T15:50:59+00:00</li></ul>
 <p>Top background processes by CPU at sweep start:</p>
 <pre><code>  50.1%  /opt/homebrew/Cellar/python@3.11/3.11.14_3/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS
-  37.3%  /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  13.7%  /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
-  12.4%  /Users/abhiramkasireddi/Library/Application Support/ai.opencode.desktop/cli/2.2.7-arm64/opencode-cli
-   9.0%  /Applications/OpenCode.app/Contents/Frameworks/OpenCode Helper.app/Contents/MacOS/OpenCode Helper</code></pre>
+  37.3%  WindowServer
+  13.7%  Google Chrome
+  12.4%  opencode-cli
+   9.0%  pre>
 <h2>Method notes</h2>
 <ul><li>Each sweep cell applies the power limit and clock lock, runs a thermal soak until the temperature slope flattens or the timeout expires, measures an idle baseline, then runs the workload for the configured measurement window.</li><li>Energy is integrated with the trapezoid rule over the sampled power trace, so it reflects the actual power shape rather than a setpoint. Work per joule is reported both with and without idle-power subtraction in <code>results.json</code>.</li><li>Cells are executed in randomized order to spread thermal bias, and the sweep is resumable. Repeats are aggregated with mean, median, stdev, CV and a 95% confidence interval; modified-z outliers are recorded, never silently removed.</li><li>The external sensor is aligned to NVML by a fitted constant offset and linear drift; agreement is reported as MAE, percent bias, Pearson r, and Bland-Altman limits.</li></ul></body></html>

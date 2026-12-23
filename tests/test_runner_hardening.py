@@ -85,3 +85,16 @@ def test_normal_sweep_writes_run_log(tmp_path: Path) -> None:
     # Keep the config file serialisable for provenance parity.
     saved = yaml.safe_load((out / "config.yaml").read_text())
     assert saved["sweep"]["power_limits_w"] == [90.0]
+
+
+def test_provenance_records_process_names_without_directories(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    long_dir = "/Users/someone/" + "nested/" * 30
+    listing = f" 50.0 {long_dir}My Tool\n 10.0 kworker/0:1\n"
+    monkeypatch.setattr(
+        runner.subprocess,
+        "run",
+        lambda *a, **k: runner.subprocess.CompletedProcess(a, 0, stdout=listing, stderr=""),
+    )
+    assert [p["command"] for p in runner._top_processes()] == ["My Tool", "kworker/0:1"]
