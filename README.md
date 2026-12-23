@@ -124,6 +124,13 @@ on the host.
 
 ## What I learned
 
-- TODO
-- TODO
-- TODO
+- **I have to know what limits the workload.** None of mine reached the card's 140 W limit. The GPU was busy less than half the
+  time, so these numbers describe light load and not peak efficiency.
+- **Performance per watt depends on the baseline.** For inference I get 82 inferences per joule from total board power and 145
+  after subtracting the baseline, so I report both.
+- **Rented hardware has limits I can't code around.** The container refused to change the power limit or the clocks, so the
+  efficiency sweep still needs a machine where I control the host.
+- **Short traces give weak estimates.** On 7-second traces the clock drift estimate varied by 578 ppm, while the drift I was
+  looking for was 180 ppm.
+- **Synthetic results need their own place.** I moved them to a separate folder, so a simulated number can't be mistaken for a
+  measured one.
