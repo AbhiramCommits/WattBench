@@ -1,0 +1,213 @@
+{
+  "schema_version": "1.0",
+  "cell": {
+    "cell_id": "proviz_render__pl140__clk-unlocked__r2",
+    "workload": "proviz_render",
+    "domain": "proviz",
+    "power_limit_w": 140.0,
+    "clock_min_mhz": 0,
+    "clock_max_mhz": 0,
+    "clock_label": "unlocked",
+    "repeat_idx": 2
+  },
+  "status": "complete",
+  "source": "hardware",
+  "started_utc": "2026-12-23T06:46:05+00:00",
+  "finished_utc": "2026-12-23T06:47:12+00:00",
+  "duration_s": 66.5813,
+  "applied_power_limit_w": 140.0,
+  "clock_scale": 1.0,
+  "regions": {
+    "soak_start": 240762627556185,
+    "soak_end": 240794529560709,
+    "baseline_start": 240797529661224,
+    "baseline_end": 240805530580946,
+    "measure_start": 240808543199158,
+    "measure_end": 240828543866532
+  },
+  "soak": {
+    "duration_s": 31.9014,
+    "slope_c_per_s": 0.0,
+    "converged": true,
+    "final_temp_c": 63.37341772151899
+  },
+  "baseline": {
+    "start_ns": 240797529661224,
+    "end_ns": 240805529747907,
+    "duration_s": 8.0001,
+    "nvml_power_w": 42.74675,
+    "nvml_samples": 160,
+    "temp_c": 59.14375
+  },
+  "result": {
+    "work_units": 1034,
+    "unit_name": "frames",
+    "wall_s": 20.000604,
+    "throughput_per_s": 51.698439,
+    "compute_backend": "torch-cuda",
+    "resolution": "640x360",
+    "max_iter": 120,
+    "measured_wall_s": 20.000666
+  },
+  "requested": {
+    "workload": "proviz_render",
+    "power_limit_w": 140.0,
+    "clock_min_mhz": 0,
+    "clock_max_mhz": 0,
+    "repeat_idx": 2,
+    "measure_seconds": 20,
+    "soak_seconds": 30
+  },
+  "sampling": {
+    "gpu_hz": 20,
+    "sensor_hz": 50.0,
+    "nvml_samples": 1321,
+    "sensor_samples": 0
+  },
+  "config_hash": "be0a37347788ae42",
+  "provenance": {
+    "source": "hardware",
+    "sources": {
+      "gpu": "hardware",
+      "sensor": "none"
+    },
+    "gpu": {
+      "source": "hardware",
+      "backend": "nvml",
+      "name": "NVIDIA RTX A4000",
+      "driver_version": "580.119.02",
+      "index": 0,
+      "uuid": "GPU-82f193e7-eddc-9fa3-2096-c36d89eb76df",
+      "nvml_version": "13.580.119.02"
+    },
+    "sensor": {
+      "source": "none",
+      "backend": "none",
+      "port": "none"
+    },
+    "host": {
+      "hostname": "e69b48c5a26a",
+      "platform": "Linux-6.8.0-90-generic-x86_64-with-glibc2.39",
+      "system": "Linux",
+      "kernel": "6.8.0-90-generic",
+      "machine": "x86_64",
+      "cpu_count": 48
+    },
+    "versions": {
+      "wattbench": "0.1.0",
+      "python": "3.12.3",
+      "numpy": "2.1.2",
+      "pandas": "3.1.2",
+      "matplotlib": "3.11.2",
+      "pynvml": "13.0.1",
+      "pyserial": "3.5",
+      "pydantic": "2.14.4",
+      "PyYAML": "6.0.3"
+    },
+    "git_commit": "8289528",
+    "git_dirty": false,
+    "config_hash": "be0a37347788ae42",
+    "config": {
+      "run": {
+        "name": "gpu-nvml-default",
+        "seed": 20261222,
+        "out_dir": "runs"
+      },
+      "sampling": {
+        "gpu_hz": 20,
+        "sensor_hz": 50,
+        "align_grid_hz": 20,
+        "bias_threshold_pct": 5.0
+      },
+      "gpu": {
+        "mode": "hardware",
+        "index": 0,
+        "seed": 42,
+        "default_power_limit_w": 250.0
+      },
+      "sensor": {
+        "mode": "none",
+        "port": "/dev/ttyUSB0",
+        "baud": 115200,
+        "shunt_ohms": 0.005,
+        "units": "mv",
+        "sample_rate_hz": 50.0,
+        "seed": 7
+      },
+      "sweep": {
+        "power_limits_w": [
+          140.0
+        ],
+        "clock_points": [
+          {
+            "min_mhz": 0,
+            "max_mhz": 0,
+            "label": "unlocked"
+          }
+        ],
+        "repeats": 5,
+        "soak_seconds": 30,
+        "soak_timeout_s": 60,
+        "soak_slope_c_per_s": 0.05,
+        "idle_baseline_seconds": 8,
+        "measure_seconds": 20,
+        "randomized": true,
+        "outlier_z": 3.5,
+        "settle_seconds": 0.5,
+        "control": false,
+        "lead_in_seconds": 3
+      },
+      "analysis": {
+        "knee_marginal_fraction": 0.9,
+        "regression_z": 3.0,
+        "regression_rel_tol": 0.03
+      },
+      "workloads": [
+        {
+          "name": "ai_inference",
+          "domain": "ai",
+          "duration_s": 20
+        },
+        {
+          "name": "proviz_render",
+          "domain": "proviz",
+          "duration_s": 20
+        },
+        {
+          "name": "gaming_proxy",
+          "domain": "gaming",
+          "duration_s": 20
+        }
+      ]
+    },
+    "sensor_port": "/dev/ttyUSB0",
+    "shunt_ohms": 0.005,
+    "background_processes_top_cpu": [
+      {
+        "cpu_pct": 470.0,
+        "command": "wattbench"
+      },
+      {
+        "cpu_pct": 0.8,
+        "command": "sshd"
+      },
+      {
+        "cpu_pct": 0.0,
+        "command": "docker-init"
+      },
+      {
+        "cpu_pct": 0.0,
+        "command": "start.sh"
+      },
+      {
+        "cpu_pct": 0.0,
+        "command": "nginx"
+      }
+    ],
+    "captured_utc": "2026-12-23T06:30:50+00:00"
+  },
+  "artifacts": {
+    "raw_csv": "raw.csv",
+    "manifest": "manifest.json"
+  }
+}

@@ -1,0 +1,15 @@
+Pod: Runpod Community Cloud, NVIDIA RTX A4000, driver 580.119.02, uid 0 inside the container.
+
+$ nvidia-smi -i 0 -pl 120
+Failed to set power management limit for GPU 00000000:81:00.0: Insufficient Permissions
+Terminating early due to previous errors.
+exit code 4
+
+$ nvidia-smi -i 0 -lgc 1200,1200
+The current user does not have permission to change clocks for GPU 00000000:81:00.0.
+Terminating early due to previous errors.
+exit code 4
+
+$ nvidia-smi --query-gpu=power.limit,power.min_limit,power.max_limit,clocks.max.sm --format=csv
+power.limit [W], power.min_limit [W], power.max_limit [W], clocks.max.sm [MHz]
+140.00 W, 100.00 W, 140.00 W, 2100 MHz

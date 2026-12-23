@@ -1,0 +1,4 @@
+cell_id,workload,domain,power_limit_w,clock_label,repeats_total,repeats_used,rejected_outliers,throughput_per_s,throughput_cv_pct,nvml_power_w,nvml_power_cv_pct,sensor_power_w,sensor_power_cv_pct,sm_clock_mhz,temp_c,offset_ms,drift_ppm,percent_bias,pearson_r,flagged,work_per_joule_nvml,work_per_joule_sensor
+ai_inference__pl140__clk-unlocked,ai_inference,ai,140.000000,unlocked,5,5,0,8385.783943,1.545700,101.860013,0.585900,,,1890.000000,63.152495,,,,,,82.587260,
+gaming_proxy__pl140__clk-unlocked,gaming_proxy,gaming,140.000000,unlocked,5,5,0,2190.912709,0.285300,46.982659,0.814100,,,1560.000000,52.983411,,,,,,46.776712,
+proviz_render__pl140__clk-unlocked,proviz_render,proviz,140.000000,unlocked,5,5,0,52.140617,0.788200,87.837375,0.720600,,,1889.581047,60.298734,,,,,,0.594853,
