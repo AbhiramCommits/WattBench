@@ -91,6 +91,11 @@ def _package_versions() -> dict[str, str]:
     return versions
 
 
+def _process_name(command: str) -> str:
+    """Drop the directory of an absolute path; kernel names like kworker/0:1 stay whole."""
+    return os.path.basename(command) if command.startswith("/") else command
+
+
 def _top_processes(limit: int = 5) -> list[dict[str, Any]]:
     """Top background processes by CPU, captured at sweep start."""
     try:
@@ -110,7 +115,7 @@ def _top_processes(limit: int = 5) -> list[dict[str, Any]]:
                 cpu = float(parts[0])
             except ValueError:
                 continue
-            rows.append({"cpu_pct": cpu, "command": parts[1][:120]})
+            rows.append({"cpu_pct": cpu, "command": _process_name(parts[1])[:120]})
         rows.sort(key=lambda r: r["cpu_pct"], reverse=True)
         return rows[:limit]
     except Exception:
@@ -123,7 +128,8 @@ def collect_provenance(cfg: RigConfig, gpu: GpuDevice, sensor: PowerSensor) -> d
     sensor_info = sensor.info() if hasattr(sensor, "info") else {}
     source = (
         "hardware"
-        if gpu_info.get("source") == "hardware" and sensor_info.get("source") == "hardware"
+        if gpu_info.get("source") == "hardware"
+        and sensor_info.get("source") in ("hardware", "none")
         else "synthetic"
     )
     return {
@@ -382,7 +388,9 @@ def _cell_complete(cell_dir: Path) -> bool:
     return data.get("status") == "complete"
 
 
-def _apply_config(gpu: GpuDevice, cell: Cell) -> float:
+def _apply_config(gpu: GpuDevice, cell: Cell, control: bool = True) -> float:
+    if not control:
+        return cell.power_limit_w
     applied = gpu.set_power_limit(cell.power_limit_w)
     if cell.clock_min_mhz <= 0 and cell.clock_max_mhz <= 0:
         gpu.reset_clocks()
@@ -464,7 +472,7 @@ def run_cell(
     if wl_cfg is None:
         raise SweepError(f"workload {cell.workload} not in config")
 
-    applied_pl = _apply_config(gpu, cell)
+    applied_pl = _apply_config(gpu, cell, cfg.sweep.control)
     scale = gpu.compute_scale(cell.domain) if isinstance(gpu, SyntheticGpu) else 1.0
     workload = get_workload(
         cell.workload,
@@ -473,6 +481,9 @@ def run_cell(
         seed=cfg.run.seed + cell.repeat_idx,
     )
     workload.prepare(gpu)
+    backend = getattr(workload, "backend", "unknown")
+    if not isinstance(gpu, SyntheticGpu) and backend != "torch-cuda":
+        raise SweepError(f"{cell.workload} would run on {backend}, not on the GPU being measured")
     logger.info(
         "cell %s  %.0f W  clocks %d-%d MHz  scale=%.2f",
         cell.cell_id,
@@ -493,11 +504,14 @@ def run_cell(
         soak = thermal_soak(gpu, workload, cfg, sampler, cell.domain)
         soak_end = time.monotonic_ns()
 
+        time.sleep(cfg.sweep.lead_in_seconds)
         baseline = idle_baseline(gpu, sampler, cfg.sweep.idle_baseline_seconds)
         baseline_end = time.monotonic_ns()
 
         if hasattr(gpu, "set_activity"):
             gpu.set_activity(cell.domain)
+        if cfg.sweep.lead_in_seconds > 0:
+            workload.run(cfg.sweep.lead_in_seconds)
         measure_start = time.monotonic_ns()
         measure_start_perf = time.perf_counter()
         result = workload.run(cfg.sweep.measure_seconds)
@@ -589,6 +603,8 @@ def run_cell(
 
 
 def _restore_defaults(gpu: GpuDevice, cfg: RigConfig) -> None:
+    if not cfg.sweep.control:
+        return
     try:
         if hasattr(gpu, "set_activity"):
             gpu.set_activity("idle")
@@ -627,6 +643,11 @@ def sweep(
         seed=cfg.gpu.seed,
         power_limit_w=cfg.gpu.default_power_limit_w,
     )
+    if not cfg.sweep.control:
+        current = float(gpu.read_telemetry()["power_limit_w"])
+        if not np.isfinite(current):
+            raise SweepError("cannot read the board power limit that sweep.control: false relies on")
+        cfg.sweep.power_limits_w = [round(current, 1)]
     sensor = get_sensor(
         mode=cfg.sensor.mode,
         gpu=gpu,

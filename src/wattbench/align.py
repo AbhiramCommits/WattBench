@@ -213,12 +213,12 @@ def validate_pair(
     )
     t_ref_all = np.asarray(t_nvml_ns) / 1e9
     p_ref_all = np.asarray(p_nvml)
-    t_sig_all = aligned / 1e9
+    t_sig_all = np.asarray(aligned, dtype=np.float64) / 1e9
     p_sig_all = np.asarray(p_sensor)
     # Full-trace agreement: includes soak and baseline transitions, so it
     # measures whether the streams track at all, not just steady-state noise.
-    f0 = max(t_ref_all.min(), t_sig_all.min())
-    f1 = min(t_ref_all.max(), t_sig_all.max())
+    f0 = max(float(np.min(t_ref_all)), float(np.min(t_sig_all)))
+    f1 = min(float(np.max(t_ref_all)), float(np.max(t_sig_all)))
     if f1 > f0:
         grid_full = np.linspace(f0, f1, max(int((f1 - f0) * grid_hz) + 1, 10))
         pearson_full = _pearson(
@@ -341,12 +341,22 @@ def align_cell(
 def measurement_arrays(
     df: pd.DataFrame,
     manifest: dict[str, Any],
-    alignment: AlignmentResult,
+    alignment: AlignmentResult | None,
 ) -> dict[str, np.ndarray]:
-    """Return NVML and drift-corrected sensor arrays inside the measurement window."""
+    """Return NVML and drift-corrected sensor arrays inside the measurement window.
+
+    ``alignment`` is ``None`` for runs without an external sensor.
+    """
     regions = manifest["regions"]
     w0, w1 = int(regions["measure_start"]), int(regions["measure_end"])
     nvml = df[(df["source"] == "nvml") & (df["timestamp_ns"] >= w0) & (df["timestamp_ns"] <= w1)]
+    if alignment is None:
+        return {
+            "t_nvml_ns": nvml["timestamp_ns"].to_numpy(dtype=np.int64),
+            "p_nvml": nvml["power_w"].to_numpy(dtype=np.float64),
+            "t_sensor_ns": np.array([], dtype=np.float64),
+            "p_sensor": np.array([], dtype=np.float64),
+        }
     sensor = df[df["source"] == "sensor"]
     aligned = correct_sensor_times(
         sensor["timestamp_ns"].to_numpy(dtype=np.int64),

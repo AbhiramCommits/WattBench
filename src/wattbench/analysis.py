@@ -78,7 +78,7 @@ def _window_mean_nvml(df: pd.DataFrame, start: int, end: int, column: str) -> fl
 
 
 def _baseline_means(
-    df: pd.DataFrame, manifest: dict[str, Any], alignment: AlignmentResult
+    df: pd.DataFrame, manifest: dict[str, Any], alignment: AlignmentResult | None
 ) -> tuple[float | None, float | None]:
     regions = manifest.get("regions", {})
     if "baseline_start" not in regions:
@@ -86,6 +86,8 @@ def _baseline_means(
     b0, b1 = int(regions["baseline_start"]), int(regions["baseline_end"])
     nvml = df[(df["source"] == "nvml") & (df["timestamp_ns"] >= b0) & (df["timestamp_ns"] <= b1)]
     nvml_mean = float(np.nanmean(nvml["power_w"])) if not nvml.empty else None
+    if alignment is None:
+        return nvml_mean, None
     sensor = df[df["source"] == "sensor"]
     aligned = correct_sensor_times(
         sensor["timestamp_ns"].to_numpy(dtype=np.int64),
@@ -99,10 +101,11 @@ def _baseline_means(
 
 
 def _measurement_stats(
-    df: pd.DataFrame, manifest: dict[str, Any], alignment: AlignmentResult
-) -> dict[str, float]:
+    df: pd.DataFrame, manifest: dict[str, Any], alignment: AlignmentResult | None
+) -> dict[str, float | None]:
     arr = measurement_arrays(df, manifest, alignment)
-    if len(arr["p_nvml"]) == 0 or len(arr["p_sensor"]) == 0:
+    has_sensor = alignment is not None
+    if len(arr["p_nvml"]) == 0 or (has_sensor and len(arr["p_sensor"]) == 0):
         raise AnalysisError(f"empty measurement window for {manifest['cell']['cell_id']}")
     regions = manifest["regions"]
     w0, w1 = int(regions["measure_start"]), int(regions["measure_end"])
@@ -113,7 +116,7 @@ def _measurement_stats(
     ]
     return {
         "nvml_power_w": float(np.nanmean(arr["p_nvml"])),
-        "sensor_power_w": float(np.nanmean(arr["p_sensor"])),
+        "sensor_power_w": float(np.nanmean(arr["p_sensor"])) if has_sensor else None,
         "sm_clock_mhz": float(np.nanmean(nvml["sm_clock_mhz"].to_numpy(dtype=np.float64))),
         "mem_clock_mhz": float(np.nanmean(nvml["mem_clock_mhz"].to_numpy(dtype=np.float64))),
         "temp_c": float(np.nanmean(nvml["temp_c"].to_numpy(dtype=np.float64))),
@@ -132,7 +135,7 @@ def _trapz_energy_j(t_ns: np.ndarray, p_w: np.ndarray) -> float:
 def compute_efficiency(
     df: pd.DataFrame,
     manifest: dict[str, Any],
-    alignment: AlignmentResult,
+    alignment: AlignmentResult | None,
     nvml_idle_w: float | None,
     sensor_idle_w: float | None,
 ) -> dict[str, Any]:
@@ -150,20 +153,25 @@ def compute_efficiency(
     if duration <= 0:
         duration = float(result.get("wall_s", 0.0))
     e_n = _trapz_energy_j(arr["t_nvml_ns"], arr["p_nvml"])
+    has_sensor = alignment is not None
     e_s = _trapz_energy_j(arr["t_sensor_ns"], arr["p_sensor"])
     mean_n = float(np.nanmean(arr["p_nvml"]))
-    mean_s = float(np.nanmean(arr["p_sensor"]))
+    mean_s = float(np.nanmean(arr["p_sensor"])) if has_sensor else 0.0
     eff_sub_n = max(e_n - (nvml_idle_w or 0.0) * duration, 0.0) if nvml_idle_w else None
     eff_sub_s = max(e_s - (sensor_idle_w or 0.0) * duration, 0.0) if sensor_idle_w else None
     return {
         "work_units": int(work),
         "unit_name": str(result.get("unit_name", "units")),
         "energy_j_nvml": round(e_n, 6),
-        "energy_j_sensor": round(e_s, 6),
+        "energy_j_sensor": round(e_s, 6) if has_sensor else None,
         "work_per_joule_nvml": round(work / e_n, 8) if e_n > 0 else 0.0,
-        "work_per_joule_sensor": round(work / e_s, 8) if e_s > 0 else 0.0,
+        "work_per_joule_sensor": (
+            None if not has_sensor else round(work / e_s, 8) if e_s > 0 else 0.0
+        ),
         "perf_per_watt_nvml": round(throughput / mean_n, 8) if mean_n > 0 else 0.0,
-        "perf_per_watt_sensor": round(throughput / mean_s, 8) if mean_s > 0 else 0.0,
+        "perf_per_watt_sensor": (
+            None if not has_sensor else round(throughput / mean_s, 8) if mean_s > 0 else 0.0
+        ),
         "idle_subtracted_energy_j_nvml": None if eff_sub_n is None else round(eff_sub_n, 6),
         "idle_subtracted_energy_j_sensor": None if eff_sub_s is None else round(eff_sub_s, 6),
         "idle_subtracted_work_per_joule_nvml": (
@@ -175,7 +183,7 @@ def compute_efficiency(
         "idle_power_nvml_w": nvml_idle_w,
         "idle_power_sensor_w": sensor_idle_w,
         "mean_power_nvml_w": round(mean_n, 6),
-        "mean_power_sensor_w": round(mean_s, 6),
+        "mean_power_sensor_w": round(mean_s, 6) if has_sensor else None,
         "duration_s": round(duration, 6),
     }
 
@@ -343,6 +351,34 @@ def _base_cell_id(manifest: dict[str, Any]) -> str:
     return f"{cell['workload']}__pl{float(cell['power_limit_w']):03.0f}__clk-{label}"
 
 
+def _alignment_summary(
+    all_alignments: list[AlignmentResult],
+    per_cell_align: dict[str, dict[str, Any]],
+    flagged_cells: set[str],
+    bias_threshold: float,
+) -> dict[str, Any] | None:
+    if not all_alignments:
+        return None
+    offset_vals = np.array([a.offset_ms for a in all_alignments])
+    drift_vals = np.array([a.drift_ppm for a in all_alignments])
+    return {
+        "bias_threshold_pct": bias_threshold,
+        "offset_ms_mean": float(np.mean(offset_vals)),
+        "offset_ms_stdev": float(np.std(offset_vals, ddof=1)) if len(offset_vals) > 1 else 0.0,
+        "drift_ppm_mean": float(np.mean(drift_vals)),
+        "drift_ppm_stdev": float(np.std(drift_vals, ddof=1)) if len(drift_vals) > 1 else 0.0,
+        "mean_abs_diff_w": float(np.mean([a.mean_abs_diff_w for a in all_alignments])),
+        "percent_bias": float(np.mean([a.percent_bias for a in all_alignments])),
+        "pearson_r": float(np.nanmean([a.pearson_r for a in all_alignments])),
+        "pearson_r_full": float(np.nanmean([a.pearson_r_full for a in all_alignments])),
+        "loa_lower_w": float(np.mean([a.loa_lower_w for a in all_alignments])),
+        "loa_upper_w": float(np.mean([a.loa_upper_w for a in all_alignments])),
+        "cells_flagged": sorted(flagged_cells),
+        "repeats_flagged": int(sum(1 for a in all_alignments if a.flagged)),
+        "per_cell": per_cell_align,
+    }
+
+
 def analyze_run(
     run_dir: str | Path,
     out: str | Path | None = None,
@@ -368,6 +404,10 @@ def analyze_run(
         outlier_z = cfg.sweep.outlier_z
         knee_fraction = cfg.analysis.knee_marginal_fraction
 
+    # Only a run that declares it had no sensor may skip alignment; missing
+    # sensor data in any other run is still an error.
+    has_sensor = provenance.get("sources", {}).get("sensor") != "none"
+
     cell_dirs = discover_cells(run_path)
     logger.info("analyzing %d repeat cells from %s", len(cell_dirs), run_path)
     groups: dict[tuple[str, float, str, int, int], list[tuple[Path, dict[str, Any]]]] = {}
@@ -387,11 +427,15 @@ def analyze_run(
         for cell_dir, manifest in entries:
             try:
                 df = pd.read_csv(cell_dir / "raw.csv")
-                alignment = align_frame(
-                    df,
-                    manifest,
-                    grid_hz=grid_hz,
-                    bias_threshold_pct=bias_threshold,
+                alignment = (
+                    align_frame(
+                        df,
+                        manifest,
+                        grid_hz=grid_hz,
+                        bias_threshold_pct=bias_threshold,
+                    )
+                    if has_sensor
+                    else None
                 )
             except (AlignmentError, OSError, ValueError) as exc:
                 logger.error("alignment failed for %s: %s", cell_dir.name, exc)
@@ -411,13 +455,14 @@ def analyze_run(
                 "sensor_baseline_w": sensor_base,
                 "raw_csv": str((cell_dir / "raw.csv").relative_to(run_path)),
                 "efficiency": eff,
-                "alignment": alignment.to_dict(),
+                "alignment": alignment.to_dict() if alignment else None,
             }
             repeats.append(record)
-            alignments.append(alignment)
-            all_alignments.append(alignment)
-            if alignment.flagged:
-                flagged_cells.add(_base_cell_id(manifest))
+            if alignment is not None:
+                alignments.append(alignment)
+                all_alignments.append(alignment)
+                if alignment.flagged:
+                    flagged_cells.add(_base_cell_id(manifest))
 
         if not repeats:
             logger.error("no usable repeats for %s", key)
@@ -475,6 +520,8 @@ def analyze_run(
             "knee": None,
         }
         cells.append(cell)
+        if not alignments:
+            continue
         align_dict = {
             "offset_ms": float(np.mean([a.offset_ms for a in alignments])),
             "drift_ppm": float(np.mean([a.drift_ppm for a in alignments])),
@@ -516,24 +563,9 @@ def analyze_run(
         for cell in group:
             cell["knee"] = k
 
-    offset_vals = np.array([a.offset_ms for a in all_alignments])
-    drift_vals = np.array([a.drift_ppm for a in all_alignments])
-    alignment_summary = {
-        "bias_threshold_pct": bias_threshold,
-        "offset_ms_mean": float(np.mean(offset_vals)),
-        "offset_ms_stdev": float(np.std(offset_vals, ddof=1)) if len(offset_vals) > 1 else 0.0,
-        "drift_ppm_mean": float(np.mean(drift_vals)),
-        "drift_ppm_stdev": float(np.std(drift_vals, ddof=1)) if len(drift_vals) > 1 else 0.0,
-        "mean_abs_diff_w": float(np.mean([a.mean_abs_diff_w for a in all_alignments])),
-        "percent_bias": float(np.mean([a.percent_bias for a in all_alignments])),
-        "pearson_r": float(np.nanmean([a.pearson_r for a in all_alignments])),
-        "pearson_r_full": float(np.nanmean([a.pearson_r_full for a in all_alignments])),
-        "loa_lower_w": float(np.mean([a.loa_lower_w for a in all_alignments])),
-        "loa_upper_w": float(np.mean([a.loa_upper_w for a in all_alignments])),
-        "cells_flagged": sorted(flagged_cells),
-        "repeats_flagged": int(sum(1 for a in all_alignments if a.flagged)),
-        "per_cell": per_cell_align,
-    }
+    alignment_summary = _alignment_summary(
+        all_alignments, per_cell_align, flagged_cells, bias_threshold
+    )
 
     doc = {
         "schema_version": SCHEMA_VERSION,
@@ -574,19 +606,23 @@ def analyze_run(
     cv = _cv_summary(cells)
     print(f"analyzed: {len(cells)} cells, {sum(c['repeats_total'] for c in cells)} repeats")
     print(f"schema: {SCHEMA_VERSION} (validated)  -> {out_dir / 'results.json'}")
-    print(
-        f"alignment: offset {alignment_summary['offset_ms_mean']:.1f} ms, "
-        f"drift {alignment_summary['drift_ppm_mean']:.1f} ppm, "
-        f"MAE {alignment_summary['mean_abs_diff_w']:.2f} W, "
-        f"bias {alignment_summary['percent_bias']:+.2f}%, "
-        f"r(measurement) {alignment_summary['pearson_r']:.4f}, "
-        f"r(full trace) {alignment_summary['pearson_r_full']:.4f}"
-    )
-    print(
-        f"repeats flagged: {alignment_summary['repeats_flagged']} "
-        f"({len(flagged_cells)} cells)  outliers rejected: "
-        f"{sum(len(c['rejected_outliers']) for c in cells)}"
-    )
+    rejected_count = sum(len(c["rejected_outliers"]) for c in cells)
+    if alignment_summary is None:
+        print("alignment: skipped, no external sensor in this run")
+    else:
+        print(
+            f"alignment: offset {alignment_summary['offset_ms_mean']:.1f} ms, "
+            f"drift {alignment_summary['drift_ppm_mean']:.1f} ppm, "
+            f"MAE {alignment_summary['mean_abs_diff_w']:.2f} W, "
+            f"bias {alignment_summary['percent_bias']:+.2f}%, "
+            f"r(measurement) {alignment_summary['pearson_r']:.4f}, "
+            f"r(full trace) {alignment_summary['pearson_r_full']:.4f}"
+        )
+        print(
+            f"repeats flagged: {alignment_summary['repeats_flagged']} "
+            f"({len(flagged_cells)} cells)"
+        )
+    print(f"outliers rejected: {rejected_count}")
     print(
         f"CV power (NVML): min {cv['min']:.2f}%  median {cv['median']:.2f}%  "
         f"max {cv['max']:.2f}%"

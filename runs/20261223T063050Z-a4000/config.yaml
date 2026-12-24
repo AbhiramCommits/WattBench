@@ -1,0 +1,54 @@
+run:
+  name: gpu-nvml-default
+  seed: 20261222
+  out_dir: runs
+sampling:
+  gpu_hz: 20
+  sensor_hz: 50
+  align_grid_hz: 20
+  bias_threshold_pct: 5.0
+gpu:
+  mode: hardware
+  index: 0
+  seed: 42
+  default_power_limit_w: 250.0
+sensor:
+  mode: none
+  port: /dev/ttyUSB0
+  baud: 115200
+  shunt_ohms: 0.005
+  units: mv
+  sample_rate_hz: 50.0
+  seed: 7
+sweep:
+  power_limits_w:
+  - 140.0
+  clock_points:
+  - min_mhz: 0
+    max_mhz: 0
+    label: unlocked
+  repeats: 5
+  soak_seconds: 30
+  soak_timeout_s: 60
+  soak_slope_c_per_s: 0.05
+  idle_baseline_seconds: 8
+  measure_seconds: 20
+  randomized: true
+  outlier_z: 3.5
+  settle_seconds: 0.5
+  control: false
+  lead_in_seconds: 3
+analysis:
+  knee_marginal_fraction: 0.9
+  regression_z: 3.0
+  regression_rel_tol: 0.03
+workloads:
+- name: ai_inference
+  domain: ai
+  duration_s: 20
+- name: proviz_render
+  domain: proviz
+  duration_s: 20
+- name: gaming_proxy
+  domain: gaming
+  duration_s: 20

@@ -78,6 +78,10 @@ class SweepSection:
     randomized: bool = True
     outlier_z: float = 3.5
     settle_seconds: float = 0.25
+    # False leaves board power and clocks untouched (containers cannot change them).
+    control: bool = True
+    # Discarded time before the baseline and measurement windows; NVML power is a ~1 s average.
+    lead_in_seconds: float = 0.0
 
 
 @dataclass
@@ -128,8 +132,16 @@ class RigConfig:
             raise ValueError("measurement durations must be positive")
         if self.gpu.mode not in ("auto", "hardware", "synthetic"):
             raise ValueError("gpu.mode must be auto, hardware, or synthetic")
-        if self.sensor.mode not in ("auto", "hardware", "synthetic"):
-            raise ValueError("sensor.mode must be auto, hardware, or synthetic")
+        if self.sensor.mode not in ("auto", "hardware", "synthetic", "none"):
+            raise ValueError("sensor.mode must be auto, hardware, synthetic, or none")
+        if self.sweep.lead_in_seconds < 0:
+            raise ValueError("sweep.lead_in_seconds must be >= 0")
+        if not self.sweep.control and (
+            len(self.sweep.power_limits_w) != 1
+            or any(c.min_mhz > 0 or c.max_mhz > 0 for c in self.sweep.clock_points)
+            or len(self.sweep.clock_points) != 1
+        ):
+            raise ValueError("sweep.control: false allows one power limit and one unlocked clock point")
         if not 0 < self.analysis.knee_marginal_fraction <= 1:
             raise ValueError("analysis.knee_marginal_fraction must be in (0, 1]")
         if not self.workloads:

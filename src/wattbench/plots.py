@@ -203,12 +203,6 @@ def plot_time_series(run_dir: Path, doc: Any, out_dir: Path) -> tuple[Path, str]
     t0 = int(regions["soak_start"])
     nvml = df[df["source"] == "nvml"]
     sensor = df[df["source"] == "sensor"]
-    aligned = correct_sensor_times(
-        sensor["timestamp_ns"].to_numpy(dtype=np.int64),
-        rep.alignment.offset_ms,
-        rep.alignment.drift_ppm,
-        rep.alignment.sensor_t0_ns or int(sensor["timestamp_ns"].iloc[0]),
-    )
     fig, ax = plt.subplots(figsize=(10, 4.4))
     ax.plot(
         (nvml["timestamp_ns"] - t0) / 1e9,
@@ -217,14 +211,21 @@ def plot_time_series(run_dir: Path, doc: Any, out_dir: Path) -> tuple[Path, str]
         linewidth=1.2,
         label="NVML board power",
     )
-    ax.plot(
-        (aligned - t0) / 1e9,
-        sensor["power_w"],
-        color="#ff7f0e",
-        linewidth=0.9,
-        alpha=0.8,
-        label="External INA219 (aligned)",
-    )
+    if rep.alignment is not None:
+        aligned = correct_sensor_times(
+            sensor["timestamp_ns"].to_numpy(dtype=np.int64),
+            rep.alignment.offset_ms,
+            rep.alignment.drift_ppm,
+            rep.alignment.sensor_t0_ns or int(sensor["timestamp_ns"].iloc[0]),
+        )
+        ax.plot(
+            (aligned - t0) / 1e9,
+            sensor["power_w"],
+            color="#ff7f0e",
+            linewidth=0.9,
+            alpha=0.8,
+            label="External INA219 (aligned)",
+        )
     spans = [
         ("soak", regions["soak_start"], regions["soak_end"], "#f2c14e"),
         ("baseline", regions["baseline_start"], regions["baseline_end"], "#8ecae6"),
@@ -257,7 +258,10 @@ def plot_domain_efficiency(doc: Any, out_dir: Path) -> Path:
     fig, ax = plt.subplots(figsize=(8, 4.6))
     x = np.arange(len(domains))
     width = 0.36
-    for k, (source, color) in enumerate([("nvml", "#1f77b4"), ("sensor", "#ff7f0e")]):
+    sources = [("nvml", "#1f77b4")]
+    if doc.alignment is not None:
+        sources.append(("sensor", "#ff7f0e"))
+    for k, (source, color) in enumerate(sources):
         heights = []
         errors = []
         labels = []
@@ -277,7 +281,7 @@ def plot_domain_efficiency(doc: Any, out_dir: Path) -> Path:
             heights.append(val)
             errors.append(float(np.std(reps, ddof=1)) if len(reps) > 1 else 0.0)
             labels.append(DOMAIN_UNITS.get(domain, "units/J"))
-        ax.bar(x + (k - 0.5) * width, heights, width, yerr=errors, capsize=4,
+        ax.bar(x + (k - (len(sources) - 1) / 2) * width, heights, width, yerr=errors, capsize=4,
                color=color, alpha=0.85, label=f"{source} power")
     ax.set_xticks(x)
     ax.set_xticklabels(
@@ -298,11 +302,13 @@ def plot_all(run_dir: str | Path, doc: Any | None = None, out_dir: str | Path | 
     out = Path(out_dir) if out_dir else run_path / "results" / "plots"
     out.mkdir(parents=True, exist_ok=True)
     created: dict[str, Any] = {
-        "perf": plot_perf_vs_power(doc, out),
-        "efficiency": plot_perf_per_watt(doc, out),
-        "scatter": plot_power_scatter(run_path, doc, out),
         "bars": plot_domain_efficiency(doc, out),
     }
+    if len({c.power_limit_w for c in doc.cells}) > 1:
+        created["perf"] = plot_perf_vs_power(doc, out)
+        created["efficiency"] = plot_perf_per_watt(doc, out)
+    if doc.alignment is not None:
+        created["scatter"] = plot_power_scatter(run_path, doc, out)
     ts_path, ts_name = plot_time_series(run_path, doc, out)
     created["timeseries"] = ts_path
     created["timeseries_name"] = Path(ts_name).name

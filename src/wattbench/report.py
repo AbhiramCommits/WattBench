@@ -108,14 +108,9 @@ def _knee_paragraph(s: dict[str, Any]) -> str | None:
     )
 
 
-def _confidence_section(doc: Any) -> str:
+def _agreement_paragraphs(doc: Any) -> list[str]:
     a = doc.alignment
-    cv_power = summarize_cv([c.model_dump() for c in doc.cells], "nvml_power_w")
-    cv_tp = summarize_cv([c.model_dump() for c in doc.cells], "throughput_per_s")
-    rejected = sum(len(c.rejected_outliers) for c in doc.cells)
-    lines = [
-        "## Measurement confidence",
-        "",
+    return [
         f"Both power streams were resampled to a common grid and aligned by maximising "
         f"normalized cross-correlation of their derivatives. Across {len(doc.cells)} cells the "
         f"fitted sensor clock offset is **{a.offset_ms_mean:.1f} ms** "
@@ -136,6 +131,27 @@ def _confidence_section(doc: Any) -> str:
             f"{a.bias_threshold_pct:.1f}% bias threshold: {', '.join(a.cells_flagged)}."
         ),
         "",
+    ]
+
+
+def _confidence_section(doc: Any) -> str:
+    a = doc.alignment
+    agreement = (
+        _agreement_paragraphs(doc)
+        if a is not None
+        else [
+            "No external power sensor was attached, so board power comes from NVML alone and "
+            "has not been cross-checked against a shunt.",
+            "",
+        ]
+    )
+    cv_power = summarize_cv([c.model_dump() for c in doc.cells], "nvml_power_w")
+    cv_tp = summarize_cv([c.model_dump() for c in doc.cells], "throughput_per_s")
+    rejected = sum(len(c.rejected_outliers) for c in doc.cells)
+    lines = [
+        "## Measurement confidence",
+        "",
+        *agreement,
         f"Run-to-run repeatability: coefficient of variation for NVML power is "
         f"{cv_power['min']:.2f}% (min) / {cv_power['median']:.2f}% (median) / "
         f"{cv_power['max']:.2f}% (max); for throughput it is {cv_tp['min']:.2f}% / "
@@ -232,9 +248,23 @@ def build_markdown(doc: Any, run_dir: Path, plots: dict[str, Path], baseline: st
         "gain error and noise. The identical pipeline runs unchanged on a real rig — set "
         "`gpu.mode: hardware` and `sensor.mode: hardware`."
         if doc.run.source != "hardware"
+        else "**Measurement source: hardware (NVML only).** Power, clocks and temperature were "
+        "read from a physical GPU through NVML. No external shunt sensor was attached."
+        if doc.alignment is None
         else "**Measurement source: hardware.** NVML telemetry and an external INA219 shunt "
         "sensor were read from the physical rig described in `docs/rig_setup.md`."
     )
+    captions = {
+        "perf": "Throughput vs power limit",
+        "efficiency": "Performance per watt with knee",
+        "scatter": "NVML vs external sensor agreement",
+        "timeseries": "Power time series with soak, baseline and measurement",
+        "bars": "Efficiency by domain",
+    }
+    charts: list[str] = []
+    for key, caption in captions.items():
+        if key in plots:
+            charts += [f"![{caption}](plots/{plots[key].name})", ""]
     sections: list[str] = [
         f"# WattBench report — {doc.run.run_id}",
         "",
@@ -251,13 +281,16 @@ def build_markdown(doc: Any, run_dir: Path, plots: dict[str, Path], baseline: st
         "",
         _headline_table(summaries),
         "",
-        "## Efficiency knee findings",
-        "",
-        "The knee is the first point where the fitted marginal throughput per added watt falls "
-        f"below {doc.analysis.get('knee_marginal_fraction', 0.9):.2f}x its peak value. "
-        "It sits between the highest-efficiency point and the maximum-performance point.",
-        "",
     ]
+    if any(s["knee"] for s in summaries):
+        sections += [
+            "## Efficiency knee findings",
+            "",
+            "The knee is the first point where the fitted marginal throughput per added watt falls "
+            f"below {doc.analysis.get('knee_marginal_fraction', 0.9):.2f}x its peak value. "
+            "It sits between the highest-efficiency point and the maximum-performance point.",
+            "",
+        ]
     for s in summaries:
         para = _knee_paragraph(s)
         if para:
@@ -265,16 +298,7 @@ def build_markdown(doc: Any, run_dir: Path, plots: dict[str, Path], baseline: st
     sections += [
         "## Charts",
         "",
-        f"![Throughput vs power limit](plots/{plots['perf'].name})",
-        "",
-        f"![Performance per watt with knee](plots/{plots['efficiency'].name})",
-        "",
-        f"![NVML vs external sensor agreement](plots/{plots['scatter'].name})",
-        "",
-        f"![Power time series with soak, baseline and measurement](plots/{plots['timeseries'].name})",
-        "",
-        f"![Efficiency by domain](plots/{plots['bars'].name})",
-        "",
+        *charts,
         _confidence_section(doc),
         _regression_section(baseline, doc, run_dir),
         _provenance_section(doc),
@@ -289,10 +313,18 @@ def build_markdown(doc: Any, run_dir: Path, plots: dict[str, Path], baseline: st
         "- Cells are executed in randomized order to spread thermal bias, and the sweep is "
         "resumable. Repeats are aggregated with mean, median, stdev, CV and a 95% confidence "
         "interval; modified-z outliers are recorded, never silently removed.",
-        "- The external sensor is aligned to NVML by a fitted constant offset and linear drift; "
-        "agreement is reported as MAE, percent bias, Pearson r, and Bland-Altman limits.",
-        "",
     ]
+    if doc.alignment is not None:
+        sections.append(
+            "- The external sensor is aligned to NVML by a fitted constant offset and linear drift; "
+            "agreement is reported as MAE, percent bias, Pearson r, and Bland-Altman limits."
+        )
+    if not doc.provenance.get("config", {}).get("sweep", {}).get("control", True):
+        sections.append(
+            "- This run did not change the board power limit or clocks; the limit shown is the one "
+            "the driver reported."
+        )
+    sections.append("")
     return "\n".join(sections)
 
 

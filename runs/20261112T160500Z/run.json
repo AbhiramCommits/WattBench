@@ -221,23 +221,23 @@
     "background_processes_top_cpu": [
       {
         "cpu_pct": 50.1,
-        "command": "/opt/homebrew/Cellar/python@3.11/3.11.14_3/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS"
+        "command": "Python"
       },
       {
         "cpu_pct": 37.3,
-        "command": "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer"
+        "command": "WindowServer"
       },
       {
         "cpu_pct": 13.7,
-        "command": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        "command": "Google Chrome"
       },
       {
         "cpu_pct": 12.4,
-        "command": "/Users/abhiramkasireddi/Library/Application Support/ai.opencode.desktop/cli/2.2.7-arm64/opencode-cli"
+        "command": "opencode-cli"
       },
       {
         "cpu_pct": 9.0,
-        "command": "/Applications/OpenCode.app/Contents/Frameworks/OpenCode Helper.app/Contents/MacOS/OpenCode Helper"
+        "command": "OpenCode Helper"
       }
     ],
     "captured_utc": "2026-11-12T15:50:59+00:00"

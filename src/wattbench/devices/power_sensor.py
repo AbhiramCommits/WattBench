@@ -327,6 +327,24 @@ class SyntheticIna219Sensor:
             return list(self._samples)
 
 
+class NoSensor:
+    """Stands in for the external sensor when none is attached; yields no samples."""
+
+    def info(self) -> dict[str, Any]:
+        """Return backend identity."""
+        return {"source": "none", "backend": "none", "port": "none"}
+
+    def start(self) -> None:
+        """Nothing to acquire."""
+
+    def stop(self) -> None:
+        """Nothing to release."""
+
+    def samples(self) -> list[tuple[int, float, float, float]]:
+        """Return no samples."""
+        return []
+
+
 def serial_port_exists(port: str) -> bool:
     """Cheap presence check used by the factory before attempting an open."""
     if not port:

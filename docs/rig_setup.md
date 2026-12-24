@@ -8,7 +8,8 @@ interrupted for measurement.
 > **The synthetic backend exists so the software can be evaluated without any
 > of this hardware.** You do not need a rig to run WattBench end to end. When a
 > rig is present, set `gpu.mode: hardware` and `sensor.mode: hardware` in
-> `config/rig.yaml`; when it is not, leave both on `auto`.
+> `config/rig.yaml`; when it is not, leave both on `auto`. For a real GPU
+> without a shunt, use `config/gpu_nvml.yaml`.
 
 ## Safety first
 
@@ -86,7 +87,7 @@ GPU load. At idle a 5 mΩ shunt should read a few millivolts (tens of watts).
 
 ```yaml
 sensor:
-  mode: hardware        # auto falls back to synthetic when the port is absent
+  mode: hardware        # none = NVML only; auto uses none on a real GPU without a port
   port: /dev/ttyUSB0    # macOS: /dev/cu.usbserial-*
   baud: 115200
   shunt_ohms: 0.005     # measure this with a 4-wire meter; do not trust the label

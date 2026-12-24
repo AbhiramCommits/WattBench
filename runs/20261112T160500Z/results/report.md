@@ -150,11 +150,11 @@ workloads:
 Top background processes by CPU at sweep start:
 
 ```
-  50.1%  /opt/homebrew/Cellar/python@3.11/3.11.14_3/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS
-  37.3%  /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  13.7%  /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
-  12.4%  /Users/abhiramkasireddi/Library/Application Support/ai.opencode.desktop/cli/2.2.7-arm64/opencode-cli
-   9.0%  /Applications/OpenCode.app/Contents/Frameworks/OpenCode Helper.app/Contents/MacOS/OpenCode Helper
+  50.1%  Python
+  37.3%  WindowServer
+  13.7%  Google Chrome
+  12.4%  opencode-cli
+   9.0%  OpenCode Helper
 ```
 
 ## Method notes
