@@ -26,6 +26,7 @@ class GamingProxyWorkload(Workload):
     width = 320
     height = 180
     shader_layers = 4
+    sizes = ("width", "height", "shader_layers")
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)

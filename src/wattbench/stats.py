@@ -107,11 +107,11 @@ def reject_outliers(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Flag modified-z outliers; returns (kept, rejected) with reasons.
 
-    Rejection is skipped for fewer than three repeats: a z-score cannot be
-    estimated robustly from one or two points.  Rejected repeats are always
+    Rejection is skipped for fewer than four repeats. With three, two close values make
+    the third look extreme however small the difference is.  Rejected repeats are always
     returned so they can be recorded rather than silently discarded.
     """
-    if len(records) < 3:
+    if len(records) < 4:
         return list(records), []
     values = [float(r[value_key]) for r in records]
     zs = modified_zscore(values)

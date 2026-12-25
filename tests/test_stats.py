@@ -34,6 +34,9 @@ def test_small_n_is_not_rejected() -> None:
     records = [{"repeat_idx": 0, "throughput_per_s": 10.0}, {"repeat_idx": 1, "throughput_per_s": 99.0}]
     kept, rejected = reject_outliers(records)
     assert len(kept) == 2 and rejected == []
+    # Three repeats within 1% of each other: two happen to be close, all three are valid.
+    three = [{"repeat_idx": i, "throughput_per_s": v} for i, v in enumerate((53.03, 53.02, 52.78))]
+    assert reject_outliers(three) == (three, [])
 
 
 def test_modified_zscore_matches_definition() -> None:

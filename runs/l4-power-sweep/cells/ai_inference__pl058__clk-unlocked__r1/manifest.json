@@ -1,0 +1,238 @@
+{
+  "schema_version": "1.0",
+  "cell": {
+    "cell_id": "ai_inference__pl058__clk-unlocked__r1",
+    "workload": "ai_inference",
+    "domain": "ai",
+    "power_limit_w": 58.0,
+    "clock_min_mhz": 0,
+    "clock_max_mhz": 0,
+    "clock_label": "unlocked",
+    "repeat_idx": 1
+  },
+  "status": "complete",
+  "source": "hardware",
+  "started_utc": "2026-12-25T05:40:54+00:00",
+  "finished_utc": "2026-12-25T05:41:16+00:00",
+  "duration_s": 21.7545,
+  "applied_power_limit_w": 58.0,
+  "clock_scale": 1.0,
+  "regions": {
+    "soak_start": 2503312978980,
+    "soak_end": 2508380906285,
+    "baseline_start": 2511381061344,
+    "baseline_end": 2513382597861,
+    "measure_start": 2516384155025,
+    "measure_end": 2524409717970
+  },
+  "soak": {
+    "duration_s": 5.0675,
+    "slope_c_per_s": 0.0,
+    "converged": true,
+    "final_temp_c": 77.06930693069307
+  },
+  "baseline": {
+    "start_ns": 2511381061344,
+    "end_ns": 2513381137639,
+    "duration_s": 2.0001,
+    "nvml_power_w": 33.025,
+    "nvml_samples": 40,
+    "temp_c": 72.0
+  },
+  "result": {
+    "work_units": 304,
+    "unit_name": "inferences",
+    "wall_s": 8.025539,
+    "throughput_per_s": 37.879077,
+    "compute_backend": "torch-cuda",
+    "batch": 2048,
+    "features": 4096,
+    "layers": 3,
+    "measured_wall_s": 8.025562
+  },
+  "requested": {
+    "workload": "ai_inference",
+    "power_limit_w": 58.0,
+    "clock_min_mhz": 0,
+    "clock_max_mhz": 0,
+    "repeat_idx": 1,
+    "measure_seconds": 8,
+    "soak_seconds": 5
+  },
+  "sampling": {
+    "gpu_hz": 20,
+    "sensor_hz": 50.0,
+    "nvml_samples": 435,
+    "sensor_samples": 0
+  },
+  "config_hash": "7d128e6da3e0c058",
+  "provenance": {
+    "source": "hardware",
+    "sources": {
+      "gpu": "hardware",
+      "sensor": "none"
+    },
+    "gpu": {
+      "source": "hardware",
+      "backend": "nvml",
+      "name": "NVIDIA L4",
+      "driver_version": "580.196.07",
+      "index": 0,
+      "uuid": "GPU-59bc7bbd-a0b4-d848-89c5-eef34c33a01a",
+      "nvml_version": "13.580.196.07"
+    },
+    "sensor": {
+      "source": "none",
+      "backend": "none",
+      "port": "none"
+    },
+    "host": {
+      "hostname": "fix-l4",
+      "platform": "Linux-6.8.0-1077-gcp-x86_64-with-glibc2.35",
+      "system": "Linux",
+      "kernel": "6.8.0-1077-gcp",
+      "machine": "x86_64",
+      "cpu_count": 4
+    },
+    "versions": {
+      "wattbench": "0.1.0",
+      "python": "3.12.16",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "matplotlib": "3.11.2",
+      "pynvml": "13.0.1",
+      "pyserial": "3.5",
+      "pydantic": "2.14.4",
+      "PyYAML": "6.0.5"
+    },
+    "git_commit": "unknown",
+    "git_dirty": false,
+    "config_hash": "7d128e6da3e0c058",
+    "config": {
+      "run": {
+        "name": "l4-power-sweep",
+        "seed": 20261225,
+        "out_dir": "runs"
+      },
+      "sampling": {
+        "gpu_hz": 20,
+        "sensor_hz": 50,
+        "align_grid_hz": 20,
+        "bias_threshold_pct": 5.0
+      },
+      "gpu": {
+        "mode": "hardware",
+        "index": 0,
+        "seed": 42,
+        "default_power_limit_w": 250.0
+      },
+      "sensor": {
+        "mode": "none",
+        "port": "/dev/ttyUSB0",
+        "baud": 115200,
+        "shunt_ohms": 0.005,
+        "units": "mv",
+        "sample_rate_hz": 50.0,
+        "seed": 7
+      },
+      "sweep": {
+        "power_limits_w": [
+          40,
+          46,
+          52,
+          58,
+          65,
+          72
+        ],
+        "clock_points": [
+          {
+            "min_mhz": 0,
+            "max_mhz": 0,
+            "label": "unlocked"
+          },
+          {
+            "min_mhz": 900,
+            "max_mhz": 900,
+            "label": "locked-900"
+          }
+        ],
+        "repeats": 3,
+        "soak_seconds": 5,
+        "soak_timeout_s": 8,
+        "soak_slope_c_per_s": 0.1,
+        "idle_baseline_seconds": 2,
+        "measure_seconds": 8,
+        "randomized": true,
+        "outlier_z": 3.5,
+        "settle_seconds": 0.5,
+        "control": true,
+        "lead_in_seconds": 3
+      },
+      "analysis": {
+        "knee_marginal_fraction": 0.9,
+        "regression_z": 3.0,
+        "regression_rel_tol": 0.03
+      },
+      "workloads": [
+        {
+          "name": "ai_inference",
+          "domain": "ai",
+          "duration_s": 8,
+          "params": {
+            "batch": 2048,
+            "features": 4096
+          }
+        },
+        {
+          "name": "proviz_render",
+          "domain": "proviz",
+          "duration_s": 8,
+          "params": {
+            "width": 1920,
+            "height": 1080,
+            "max_iter": 128
+          }
+        },
+        {
+          "name": "gaming_proxy",
+          "domain": "gaming",
+          "duration_s": 8,
+          "params": {
+            "width": 1920,
+            "height": 1080,
+            "shader_layers": 16
+          }
+        }
+      ]
+    },
+    "sensor_port": "/dev/ttyUSB0",
+    "shunt_ohms": 0.005,
+    "background_processes_top_cpu": [
+      {
+        "cpu_pct": 84.0,
+        "command": "wattbench"
+      },
+      {
+        "cpu_pct": 2.6,
+        "command": "systemd"
+      },
+      {
+        "cpu_pct": 1.0,
+        "command": "sshd"
+      },
+      {
+        "cpu_pct": 0.1,
+        "command": "systemd"
+      },
+      {
+        "cpu_pct": 0.1,
+        "command": "nvidia-persiste"
+      }
+    ],
+    "captured_utc": "2026-12-25T05:19:01+00:00"
+  },
+  "artifacts": {
+    "raw_csv": "raw.csv",
+    "manifest": "manifest.json"
+  }
+}

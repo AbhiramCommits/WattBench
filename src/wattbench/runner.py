@@ -479,6 +479,7 @@ def run_cell(
         clock_scale=scale,
         pacing=isinstance(gpu, SyntheticGpu),
         seed=cfg.run.seed + cell.repeat_idx,
+        params=wl_cfg.params if wl_cfg else None,
     )
     workload.prepare(gpu)
     backend = getattr(workload, "backend", "unknown")
