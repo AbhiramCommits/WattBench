@@ -37,7 +37,7 @@ def _tiny_config(path: Path) -> Path:
             randomized=False,
             settle_seconds=0.05,
         ),
-        analysis=AnalysisSection(knee_marginal_fraction=0.9),
+        analysis=AnalysisSection(),
         workloads=[WorkloadSection("ai_inference", "ai", 0.8)],
     )
     path.write_text(yaml.safe_dump(cfg.to_dict(), sort_keys=False), encoding="utf-8")

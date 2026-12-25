@@ -69,42 +69,45 @@ def _workload_summary(doc: Any, workload: str) -> dict[str, Any]:
 
 def _headline_table(summaries: list[dict[str, Any]]) -> str:
     lines = [
-        "| Workload | Peak throughput | Peak board power | Best perf/W | At power limit | Knee power limit | Knee throughput |",
+        "| Workload | Peak throughput | Peak board power | Best perf/W | At power limit | Throughput there | Knee (95% CI) |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for s in summaries:
-        knee = s["knee"]
-        knee_tp = f"{knee.throughput_pct_of_peak:.1f}% of peak" if knee else "n/a"
-        knee_pl = f"{knee.power_limit_w:.0f} W" if knee else "n/a"
+        share = 100.0 * s["best_tp"] / s["peak_tp"] if s["peak_tp"] else 0.0
         lines.append(
             f"| {s['label']} | {s['peak_tp']:.2f} {s['unit']}/s | "
             f"{s['peak_power']:.1f} W | {s['best_eff']:.4f} {s['unit']}/s/W | "
-            f"{s['best_power_limit']:.0f} W | {knee_pl} | {knee_tp} |"
+            f"{s['best_power_limit']:.0f} W | {share:.1f}% of peak | {_knee_cell(s['knee'])} |"
         )
     return "\n".join(lines)
+
+
+def _knee_cell(knee: Any) -> str:
+    if knee is None:
+        return "n/a"
+    if not knee.has_knee:
+        return "none"
+    if knee.ci95_low_w is None:
+        return f"{knee.best_power_estimate_w:.1f} W"
+    return f"{knee.best_power_estimate_w:.1f} W ({knee.ci95_low_w:.1f} to {knee.ci95_high_w:.1f})"
 
 
 def _knee_paragraph(s: dict[str, Any]) -> str | None:
     knee = s["knee"]
     if knee is None:
         return None
-    peak_delta_tp = s["peak_tp"] - knee.throughput_per_s
-    peak_delta_tp_pct = 100.0 * peak_delta_tp / knee.throughput_per_s if knee.throughput_per_s else 0.0
-    peak_delta_p = s["peak_power"] - knee.power_w
-    peak_delta_p_pct = 100.0 * peak_delta_p / knee.power_w if knee.power_w else 0.0
+    if not knee.has_knee:
+        return (
+            f"**{s['label']}.** No knee: performance per watt still rises at the highest tested "
+            f"limit, {knee.peak_power_limit_w:.0f} W. A lower limit costs a "
+            "larger share of the throughput than it saves in power."
+        )
     return (
-        f"**{s['label']}.** At a {knee.power_limit_w:.0f} W power limit "
-        f"({knee.power_pct_of_peak:.1f}% of the {knee.peak_power_limit_w:.0f} W tested peak), "
-        f"{s['label']} delivers {knee.throughput_per_s:.2f} {s['unit']}/s — "
-        f"{knee.throughput_pct_of_peak:.1f}% of peak throughput — at "
-        f"{knee.power_w:.1f} W measured — "
-        f"{knee.throughput_pct_of_peak / knee.power_pct_of_peak:.2f}x the throughput per unit of "
-        f"power-limit range relative to the peak setting. The highest measured efficiency is "
-        f"{s['best_eff']:.4f} {s['unit']}/s/W at {s['best_power_limit']:.0f} W "
-        f"({100.0 * s['best_tp'] / s['peak_tp'] if s['peak_tp'] else 0:.1f}% of peak throughput). "
-        f"Going from the knee to the maximum-performance point adds "
-        f"{peak_delta_tp:.2f} {s['unit']}/s (+{peak_delta_tp_pct:.1f}%) for "
-        f"{peak_delta_p:.1f} W more board power (+{peak_delta_p_pct:.1f}%)."
+        f"**{s['label']}.** Performance per watt peaks at a {knee.power_limit_w:.0f} W limit: "
+        f"{knee.throughput_pct_of_peak:.1f}% of the peak throughput for "
+        f"{knee.power_pct_of_peak:.1f}% of the power. It is "
+        f"{100.0 * (knee.perf_per_watt / knee.peak_perf_per_watt - 1.0):.1f}% more efficient there "
+        "than at the peak."
     )
 
 
@@ -286,9 +289,9 @@ def build_markdown(doc: Any, run_dir: Path, plots: dict[str, Path], baseline: st
         sections += [
             "## Efficiency knee findings",
             "",
-            "The knee is the first point where the fitted marginal throughput per added watt falls "
-            f"below {doc.analysis.get('knee_marginal_fraction', 0.9):.2f}x its peak value. "
-            "It sits between the highest-efficiency point and the maximum-performance point.",
+            "The knee is the power limit with the highest measured performance per watt. "
+            "Beyond it, an extra watt buys less than the average watt did. The interval comes "
+            "from resampling the repeats.",
             "",
         ]
     for s in summaries:

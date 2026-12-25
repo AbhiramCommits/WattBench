@@ -6,21 +6,21 @@ Run completed 2026-11-12T15:57:12+00:00 in 372.7 s. Matrix: 8 power/clock config
 
 ## Headline results
 
-| Workload | Peak throughput | Peak board power | Best perf/W | At power limit | Knee power limit | Knee throughput |
+| Workload | Peak throughput | Peak board power | Best perf/W | At power limit | Throughput there | Knee (95% CI) |
 |---|---:|---:|---:|---:|---:|---:|
-| AI inference | 59.95 inferences/s | 230.1 W | 0.4909 inferences/s/W | 90 W | 190 W | 93.5% of peak |
-| Gaming proxy | 89.95 frames/s | 203.0 W | 0.4720 frames/s/W | 90 W | 140 W | 72.9% of peak |
-| ProViz render | 11.45 frames/s | 240.6 W | 0.0514 frames/s/W | 140 W | 190 W | 82.5% of peak |
+| AI inference | 59.95 inferences/s | 230.1 W | 0.4909 inferences/s/W | 90 W | 73.9% of peak | 90.3 W (90.1 to 90.5) |
+| Gaming proxy | 89.95 frames/s | 203.0 W | 0.4720 frames/s/W | 90 W | 47.2% of peak | 90.0 W (90.0 to 90.1) |
+| ProViz render | 11.45 frames/s | 240.6 W | 0.0514 frames/s/W | 140 W | 62.8% of peak | 121.7 W (120.7 to 122.7) |
 
 ## Efficiency knee findings
 
-The knee is the first point where the fitted marginal throughput per added watt falls below 0.90x its peak value. It sits between the highest-efficiency point and the maximum-performance point.
+The knee is the power limit with the highest measured performance per watt. Beyond it, an extra watt buys less than the average watt did. The interval comes from resampling the repeats.
 
-**AI inference.** At a 190 W power limit (79.2% of the 240 W tested peak), AI inference delivers 56.07 inferences/s — 93.5% of peak throughput — at 190.3 W measured — 1.18x the throughput per unit of power-limit range relative to the peak setting. The highest measured efficiency is 0.4909 inferences/s/W at 90 W (73.9% of peak throughput). Going from the knee to the maximum-performance point adds 3.88 inferences/s (+6.9%) for 39.8 W more board power (+20.9%).
+**AI inference.** Performance per watt peaks at a 90 W limit: 73.9% of the peak throughput for 39.2% of the power. It is 88.4% more efficient there than at the peak.
 
-**Gaming proxy.** At a 140 W power limit (58.3% of the 240 W tested peak), Gaming proxy delivers 65.54 frames/s — 72.9% of peak throughput — at 139.7 W measured — 1.25x the throughput per unit of power-limit range relative to the peak setting. The highest measured efficiency is 0.4720 frames/s/W at 90 W (47.2% of peak throughput). Going from the knee to the maximum-performance point adds 24.42 frames/s (+37.3%) for 63.4 W more board power (+45.4%).
+**Gaming proxy.** Performance per watt peaks at a 90 W limit: 47.2% of the peak throughput for 44.3% of the power. It is 6.5% more efficient there than at the peak.
 
-**ProViz render.** At a 190 W power limit (79.2% of the 240 W tested peak), ProViz render delivers 9.44 frames/s — 82.5% of peak throughput — at 190.0 W measured — 1.04x the throughput per unit of power-limit range relative to the peak setting. The highest measured efficiency is 0.0514 frames/s/W at 140 W (62.8% of peak throughput). Going from the knee to the maximum-performance point adds 2.01 frames/s (+21.3%) for 50.6 W more board power (+26.6%).
+**ProViz render.** Performance per watt peaks at a 140 W limit: 62.8% of the peak throughput for 58.1% of the power. It is 8.1% more efficient there than at the peak.
 
 ## Charts
 
@@ -42,36 +42,6 @@ During the steady-state measurement window, NVML and the external sensor agree t
 
 Run-to-run repeatability: coefficient of variation for NVML power is 0.01% (min) / 0.12% (median) / 0.60% (max); for throughput it is 0.00% / 0.01% / 0.08%. 0 repeat(s) were rejected as modified-z outliers (threshold 3.5); every rejection is listed in `results.json`, not silently dropped. Each cell was measured with 2 usable repeat(s) after rejection.
 
-## Regression check against the baseline run
-
-Overall verdict: **PASS** across 24 matched cells. Tolerance is `max(z x combined standard error, 3.0% of baseline)`, with z = 3.0.
-
-| Cell | Baseline | Candidate | Delta | Tolerance | Verdict |
-|---|---:|---:|---:|---:|---:|
-| ai_inference__pl090__clk-locked-1700 | 44.306 | 44.344 | +0.037 (+0.08%) | 1.329 | PASS |
-| ai_inference__pl090__clk-unlocked | 44.320 | 44.320 | -0.000 (-0.00%) | 1.330 | PASS |
-| ai_inference__pl140__clk-locked-1700 | 50.629 | 50.646 | +0.017 (+0.03%) | 1.519 | PASS |
-| ai_inference__pl140__clk-unlocked | 50.669 | 50.633 | -0.036 (-0.07%) | 1.520 | PASS |
-| ai_inference__pl190__clk-locked-1700 | 54.815 | 54.832 | +0.017 (+0.03%) | 1.644 | PASS |
-| ai_inference__pl190__clk-unlocked | 56.057 | 56.070 | +0.013 (+0.02%) | 1.682 | PASS |
-| ai_inference__pl240__clk-locked-1700 | 54.831 | 54.829 | -0.002 (-0.00%) | 1.645 | PASS |
-| ai_inference__pl240__clk-unlocked | 59.949 | 59.948 | -0.002 (-0.00%) | 1.798 | PASS |
-| gaming_proxy__pl090__clk-locked-1700 | 42.493 | 42.487 | -0.006 (-0.02%) | 1.275 | PASS |
-| gaming_proxy__pl090__clk-unlocked | 42.494 | 42.491 | -0.003 (-0.01%) | 1.275 | PASS |
-| gaming_proxy__pl140__clk-locked-1700 | 65.549 | 65.537 | -0.012 (-0.02%) | 1.966 | PASS |
-| gaming_proxy__pl140__clk-unlocked | 65.553 | 65.538 | -0.015 (-0.02%) | 1.967 | PASS |
-| gaming_proxy__pl190__clk-locked-1700 | 72.807 | 72.804 | -0.003 (-0.00%) | 2.184 | PASS |
-| gaming_proxy__pl190__clk-unlocked | 85.209 | 85.210 | +0.002 (+0.00%) | 2.556 | PASS |
-| gaming_proxy__pl240__clk-locked-1700 | 72.829 | 72.808 | -0.021 (-0.03%) | 2.185 | PASS |
-| gaming_proxy__pl240__clk-unlocked | 89.960 | 89.955 | -0.005 (-0.01%) | 2.699 | PASS |
-| proviz_render__pl090__clk-locked-1700 | 4.595 | 4.595 | +0.000 (+0.00%) | 0.138 | PASS |
-| proviz_render__pl090__clk-unlocked | 4.596 | 4.595 | -0.001 (-0.02%) | 0.138 | PASS |
-| proviz_render__pl140__clk-locked-1700 | 7.194 | 7.192 | -0.002 (-0.03%) | 0.216 | PASS |
-| proviz_render__pl140__clk-unlocked | 7.189 | 7.193 | +0.004 (+0.06%) | 0.216 | PASS |
-| proviz_render__pl190__clk-locked-1700 | 9.443 | 9.439 | -0.004 (-0.04%) | 0.283 | PASS |
-| proviz_render__pl190__clk-unlocked | 9.439 | 9.439 | -0.000 (-0.00%) | 0.283 | PASS |
-| proviz_render__pl240__clk-locked-1700 | 9.711 | 9.712 | +0.001 (+0.01%) | 0.291 | PASS |
-| proviz_render__pl240__clk-unlocked | 11.443 | 11.446 | +0.002 (+0.02%) | 0.343 | PASS |
 
 ## Rig configuration appendix
 

@@ -25,6 +25,7 @@ class AiInferenceWorkload(Workload):
     batch = 32
     features = 768
     layers = 3
+    sizes = ("batch", "features", "layers")
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)

@@ -82,7 +82,7 @@ def plot_perf_vs_power(doc: Any, out_dir: Path) -> Path:
 
 
 def plot_perf_per_watt(doc: Any, out_dir: Path) -> Path:
-    """Perf/W curve per workload with max-efficiency and knee markers."""
+    """Perf/W curve per workload, with the knee and its confidence interval."""
     workloads = sorted({c.workload for c in doc.cells})
     fig, axes = plt.subplots(1, len(workloads), figsize=(5 * len(workloads), 4.2), squeeze=False)
     for ax, wl in zip(axes[0], workloads, strict=False):
@@ -93,25 +93,19 @@ def plot_perf_per_watt(doc: Any, out_dir: Path) -> Path:
         x = [c.power_limit_w for c in group]
         y = [c.efficiency.perf_per_watt_nvml if c.efficiency else 0.0 for c in group]
         ax.plot(x, y, marker="o", color="#1f77b4", linewidth=1.8)
-        if group and group[0].knee:
-            k = group[0].knee
-            ax.axvline(k.power_limit_w, color="#d62728", linestyle="--", alpha=0.7)
-            ax.scatter(
-                [k.power_limit_w],
-                [k.perf_per_watt],
+        k = group[0].knee if group else None
+        if k and k.has_knee:
+            if k.ci95_low_w is not None and k.ci95_high_w is not None:
+                ax.axvspan(k.ci95_low_w, k.ci95_high_w, color="#d62728", alpha=0.15)
+            ax.axvline(
+                k.best_power_estimate_w,
                 color="#d62728",
-                zorder=5,
-                label=f"knee {k.power_limit_w:.0f} W",
+                linestyle="--",
+                label=f"knee {k.best_power_estimate_w:.0f} W",
             )
-            ax.scatter(
-                [k.max_efficiency_power_limit_w],
-                [max(y) if y else 0],
-                marker="*",
-                s=120,
-                color="#2ca02c",
-                zorder=5,
-                label=f"max perf/W {k.max_efficiency_power_limit_w:.0f} W",
-            )
+            ax.legend(fontsize=8)
+        elif k:
+            ax.plot([], [], " ", label="no knee up to the highest limit")
             ax.legend(fontsize=8)
         ax.set_title(_workload_label(wl))
         ax.set_xlabel("Power limit (W)")

@@ -78,14 +78,34 @@ def _cells(throughputs: list[float], powers: list[float]) -> list[dict]:
     ]
 
 
-def test_knee_on_known_curve() -> None:
+def test_knee_is_the_most_efficient_limit() -> None:
+    result = knee(_cells([40.0, 70.0, 90.0, 95.0], [100.0, 150.0, 200.0, 250.0]))
+    assert result["has_knee"]
+    assert result["power_limit_w"] == 150.0
+    assert result["throughput_pct_of_peak"] == pytest.approx(100.0 * 70.0 / 95.0, abs=0.01)
+    assert result["power_pct_of_peak"] == pytest.approx(60.0)
+    assert 150.0 < result["best_power_estimate_w"] < 200.0  # 200 W is nearly as good as 150 W
+    assert result["ci95_low_w"] is None  # no repeats to resample
+
+
+def test_no_knee_when_efficiency_still_rises() -> None:
+    # The old rule put a knee at 52 W on this measured curve, at 60% of the throughput.
+    result = knee(_cells([112.0, 166.0, 222.0, 277.0, 326.0, 365.0], [40, 46, 52, 58, 65, 72]))
+    assert not result["has_knee"]
+    assert result["power_limit_w"] == 72
+
+
+def test_knee_interval_covers_noise_between_repeats() -> None:
     cells = _cells([40.0, 70.0, 90.0, 95.0], [100.0, 150.0, 200.0, 250.0])
-    result = knee(cells, marginal_fraction=0.5)
-    assert result["power_limit_w"] == 200.0
-    assert result["throughput_pct_of_peak"] == pytest.approx(100.0 * 90.0 / 95.0, abs=0.01)
-    assert result["power_pct_of_peak"] == pytest.approx(80.0)
-    assert result["max_efficiency_power_limit_w"] == 150.0
-    assert result["peak_power_limit_w"] == 250.0
+    for cell in cells:
+        mean = cell["aggregates"]["throughput_per_s"]["mean"]
+        cell["per_repeat"] = [
+            {"cell_id": f"r{i}", "throughput_per_s": mean * f, "nvml_power_w": cell["power_limit_w"]}
+            for i, f in enumerate((0.93, 1.0, 1.07))
+        ]
+    result = knee(cells)
+    assert result["ci95_low_w"] < result["best_power_estimate_w"] < result["ci95_high_w"]
+    assert result == knee(cells)  # seeded
 
 
 def test_knee_requires_three_points() -> None:

@@ -24,6 +24,7 @@ class ProvizRenderWorkload(Workload):
     width = 640
     height = 360
     max_iter = 120
+    sizes = ("width", "height", "max_iter")
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)

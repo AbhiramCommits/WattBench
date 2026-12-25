@@ -61,6 +61,8 @@ class WorkloadSection:
     name: str = "ai_inference"
     domain: str = "ai"
     duration_s: float = 4.0
+    # Size of one unit of work, e.g. {batch: 8192}. Default sizes keep a GPU less than half busy.
+    params: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -86,7 +88,6 @@ class SweepSection:
 
 @dataclass
 class AnalysisSection:
-    knee_marginal_fraction: float = 0.9
     regression_z: float = 3.0
     regression_rel_tol: float = 0.03
 
@@ -142,8 +143,6 @@ class RigConfig:
             or len(self.sweep.clock_points) != 1
         ):
             raise ValueError("sweep.control: false allows one power limit and one unlocked clock point")
-        if not 0 < self.analysis.knee_marginal_fraction <= 1:
-            raise ValueError("analysis.knee_marginal_fraction must be in (0, 1]")
         if not self.workloads:
             raise ValueError("at least one workload is required")
 

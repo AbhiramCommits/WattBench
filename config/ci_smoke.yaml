@@ -40,7 +40,6 @@ sweep:
   settle_seconds: 0.1
 
 analysis:
-  knee_marginal_fraction: 0.9
   regression_z: 3.0
   regression_rel_tol: 0.05
 

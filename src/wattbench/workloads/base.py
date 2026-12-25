@@ -23,7 +23,20 @@ class Workload(abc.ABC):
     unit_name: str = "units"
     nominal_rate: float = 1.0
 
-    def __init__(self, clock_scale: float = 1.0, pacing: bool = False, seed: int = 0) -> None:
+    #: Sizes that a config may change through ``params``.
+    sizes: tuple[str, ...] = ()
+
+    def __init__(
+        self,
+        clock_scale: float = 1.0,
+        pacing: bool = False,
+        seed: int = 0,
+        params: dict[str, int] | None = None,
+    ) -> None:
+        for key, value in (params or {}).items():
+            if key not in self.sizes or int(value) < 1:
+                raise ValueError(f"{self.name} has no size {key}={value}; sizes: {self.sizes}")
+            setattr(self, key, int(value))
         self.clock_scale = max(0.02, min(1.0, clock_scale))
         self.pacing = pacing
         self.seed = seed

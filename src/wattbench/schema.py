@@ -101,20 +101,21 @@ class Knee(BaseModel):
     workload: str
     clock_label: str
     method: str
+    has_knee: bool
     power_limit_w: float
     power_w: float
+    best_power_estimate_w: float
+    ci95_low_w: float | None = None
+    ci95_high_w: float | None = None
+    no_knee_share: float | None = None
     throughput_per_s: float
     perf_per_watt: float
     peak_power_limit_w: float
     peak_power_w: float
     peak_throughput_per_s: float
     peak_perf_per_watt: float
-    max_efficiency_power_limit_w: float
-    max_efficiency_power_w: float
-    max_efficiency_throughput_pct: float
     throughput_pct_of_peak: float
     power_pct_of_peak: float
-    marginal_fraction: float
 
 
 class RepeatRecord(BaseModel):

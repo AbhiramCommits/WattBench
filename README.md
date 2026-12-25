@@ -7,10 +7,36 @@ into throughput, work-per-joule and efficiency-knee results.
 It can also read an external INA219 shunt sensor, align it with NVML in time,
 and report how well the two power sources agree.
 
-**Measured on:** NVIDIA RTX A4000 (16 GB), driver 580.119.02, in a rented Linux
-container. Power comes from NVML only.
+**Measured on:** an NVIDIA L4 (72 W) cloud machine with root, and an NVIDIA RTX
+A4000 (140 W) in a rented container. Power comes from NVML only.
 
 ## Results
+
+### Power-limit sweep on an L4
+
+Six power limits from 40 to 72 W, with clocks unlocked and locked at 900 MHz, 3
+repeats of 8 s each: 108 measurements in random order. The workloads were sized
+to reach the 72 W limit. This table is for unlocked clocks.
+
+| Workload | Throughput at 40 W limit | at 58 W | at 72 W | Most efficient limit |
+|---|---:|---:|---:|---:|
+| AI inference | 33% | 71% | 53.0 inferences/s | 72 W, the highest |
+| Gaming proxy | 31% | 76% | 365 frames/s | 72 W, the highest |
+| ProViz render | 58% | 96% | 13.2 frames/s | **58 W** (95% CI 57.2 to 58.6 W) |
+
+**A lower power limit only paid off for the render workload.** At 58 W it kept
+95.8% of its throughput for 80.5% of the power, 18.9% more frames per joule. The
+other two lost more throughput than power at every step down.
+
+![Performance per watt against power limit](results/l4-power-sweep/plots/perf_per_watt.png)
+
+The 40 W limit was not always reached: the render workload still drew about 46 W
+at the card's lowest clock, 210 MHz.
+
+Files: [`results/l4-power-sweep/`](results/l4-power-sweep), raw traces in
+[`runs/l4-power-sweep`](runs/l4-power-sweep).
+
+### Light load on an RTX A4000
 
 RTX A4000 at its default 140 W limit, clocks unlocked, 5 repeats per workload,
 20 s per measurement. Source: `hardware`.
@@ -38,9 +64,9 @@ raw traces in [`runs/20261223T063050Z-a4000`](runs/20261223T063050Z-a4000).
 
 | Part | Status |
 |---|---|
-| NVML telemetry and the three workloads on a GPU | Measured on the RTX A4000 |
+| NVML telemetry and the three workloads on a GPU | Measured on the L4 and the RTX A4000 |
 | Thermal soak, repeats, energy integration, reports | Used for the results above |
-| Power-limit and clock sweep, efficiency knee | Synthetic only. The container [denied both controls](runs/20261223T063050Z-a4000/power_control.txt); this needs a machine with root on the host |
+| Power-limit and clock sweep, efficiency knee | Measured on the L4. The A4000 container [denied both controls](runs/20261223T063050Z-a4000/power_control.txt) |
 | INA219 cross-check | Hardware pending. The rig is described in [`docs/rig_setup.md`](docs/rig_setup.md), but no shunt reading exists yet |
 
 ## Pipeline self-test (synthetic, not a GPU measurement)
@@ -76,7 +102,9 @@ config ─> sweep ─> raw.csv + manifest.json per cell ─> analyze ─> result
 
 Cells run in random order. Interrupted sweeps resume, and the default power limit
 and clocks are restored on exit. With at least three power limits, the analysis
-also finds the knee, where extra power stops buying much throughput.
+also finds the knee: the limit with the highest measured performance per watt. Its
+confidence interval comes from resampling the repeats. If the highest limit is the
+most efficient one, it reports no knee.
 
 Every result is stamped with its source. A real GPU is never paired with the
 synthetic sensor, and a run fails if a workload falls back to the CPU.
@@ -108,13 +136,16 @@ wattbench report  runs/my-gpu
 wattbench compare --baseline runs/<a> --candidate runs/<b>
 ```
 
-`config/gpu_nvml.yaml` leaves the board's power limit and clocks alone. For a full
-sweep, start from `config/rig.yaml`, set `gpu.mode: hardware`, and run with root
-on the host.
+`config/gpu_nvml.yaml` leaves the board's power limit and clocks alone. For a power
+sweep, run `config/l4_power_sweep.yaml` as root on the host, with limits that suit
+your card.
 
 ## Limitations
 
-- One GPU, one power limit, one run of five repeats.
+- One card of each model, one session each. The two cards ran different workload
+  sizes, so their numbers can't be compared.
+- The L4 cells have three repeats. The interval covers variation between repeats,
+  not between cards or days.
 - NVML power is the card's own estimate and has not been checked against a shunt.
 - NVML smooths power readings, so 3 s are discarded before each window. Short
   spikes are not visible.
@@ -124,12 +155,16 @@ on the host.
 
 ## What I learned
 
-- **I have to know what limits the workload.** None of mine reached the card's 140 W limit. The GPU was busy less than half the
-  time, so these numbers describe light load and not peak efficiency.
+- **I have to know what limits the workload.** On the A4000 none of mine reached the 140 W limit, and the GPU was busy less than
+  half the time. I made them bigger before the L4 sweep.
 - **Performance per watt depends on the baseline.** For inference I get 82 inferences per joule from total board power and 145
   after subtracting the baseline, so I report both.
-- **Rented hardware has limits I can't code around.** The container refused to change the power limit or the clocks, so the
-  efficiency sweep still needs a machine where I control the host.
+- **Lowering the power limit doesn't always save energy.** On the L4 it helped one workload out of three. The other two were
+  most efficient at full power, so I'd measure each workload before capping a card.
+- **A formula can find a knee that isn't there.** My first method fitted a curve and always returned a point. On the gaming
+  workload it picked 52 W, where I'd have lost 39% of the frames. Now the code can answer "no knee".
+- **Outlier filters need enough data.** With three repeats, mine threw out some runs that were within 1% of the others, because the
+  other two happened to be very close. It now needs at least four.
 - **Short traces give weak estimates.** On 7-second traces the clock drift estimate varied by 578 ppm, while the drift I was
   looking for was 180 ppm.
 - **Synthetic results need their own place.** I moved them to a separate folder, so a simulated number can't be mistaken for a

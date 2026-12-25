@@ -188,63 +188,74 @@ def compute_efficiency(
     }
 
 
-def knee(cells: list[dict[str, Any]], marginal_fraction: float = 0.9) -> dict[str, Any]:
-    """Fit throughput vs power-limit and locate the efficiency knee.
+def _best_efficiency_power(power_w: np.ndarray, perf_per_watt: np.ndarray) -> float:
+    """Power with the highest perf/W, from a parabola through the best point and its neighbours."""
+    order = np.argsort(power_w)
+    x, y = power_w[order], perf_per_watt[order]
+    i = int(np.argmax(y))
+    if i in (0, len(x) - 1):
+        return float(x[i])
+    a, b, _ = np.polyfit(x[i - 1 : i + 2] - x[i], y[i - 1 : i + 2], 2)
+    return float(x[i] - b / (2 * a)) if a < 0 else float(x[i])
 
-    A quadratic is fit to the measured (power-limit, throughput) points for a
-    single workload/clock family.  The marginal return dT/dP is evaluated at
-    each tested point; the knee is the first point where it falls below
-    ``marginal_fraction`` of the peak marginal return.  The max perf/W point
-    is reported separately because it is usually at a lower power limit.
+
+def knee(cells: list[dict[str, Any]], resamples: int = 2000, seed: int = 0) -> dict[str, Any]:
+    """Find the efficiency knee: the tested power limit with the highest perf/W.
+
+    Beyond it, each extra watt buys less work than the average watt did. If the highest limit
+    is also the most efficient one, more power always paid off and there is no knee
+    (``has_knee`` is False). The confidence interval resamples the repeats at every limit.
     """
-    points = sorted(cells, key=lambda c: float(c["power_limit_w"]))
-    pts = [c for c in points if c["aggregates"].get("throughput_per_s", {}).get("mean") is not None]
+    pts = [
+        c
+        for c in sorted(cells, key=lambda c: float(c["power_limit_w"]))
+        if c["aggregates"].get("throughput_per_s", {}).get("mean") is not None
+    ]
     if len(pts) < 3:
-        raise ValueError("knee analysis requires at least three power-limit points")
-    x = np.array([float(c["power_limit_w"]) for c in pts])
-    y = np.array([float(c["aggregates"]["throughput_per_s"]["mean"]) for c in pts])
-    p_meas = np.array([float(c["aggregates"]["nvml_power_w"]["mean"]) for c in pts])
-    perf_w = y / np.maximum(p_meas, 1e-9)
-    coef = np.polyfit(x, y, 2)
-    deriv = np.gradient(np.polyval(coef, x), x)
-    peak_deriv = float(np.max(deriv))
-    if not np.isfinite(peak_deriv) or peak_deriv <= 0:
-        deriv = np.gradient(y, x)
-        peak_deriv = float(np.max(deriv))
-    threshold = marginal_fraction * peak_deriv
-    knee_idx = 0
-    for i in range(1, len(pts)):
-        if deriv[i] < threshold:
-            knee_idx = i
-            break
-    else:
-        knee_idx = int(np.argmax(y))
-    peak_idx = int(np.argmax(y))
-    best_idx = int(np.argmax(perf_w))
-    method = (
-        f"quadratic fit T(P); first point with marginal dT/dP below "
-        f"{marginal_fraction:.2f} x peak marginal"
-    )
-    peak_throughput = float(y[peak_idx])
-    peak_plimit = float(x[peak_idx])
+        raise ValueError("knee detection needs at least 3 power-limit points")
+    limits = np.array([float(c["power_limit_w"]) for c in pts])
+    tp = np.array([float(c["aggregates"]["throughput_per_s"]["mean"]) for c in pts])
+    watts = np.array([float(c["aggregates"]["nvml_power_w"]["mean"]) for c in pts])
+    perf_w = tp / np.maximum(watts, 1e-9)
+    best, peak = int(np.argmax(perf_w)), int(np.argmax(tp))
+
+    ci: dict[str, float | None] = {"ci95_low_w": None, "ci95_high_w": None, "no_knee_share": None}
+    samples = []
+    for cell in pts:
+        dropped = {r["cell_id"] for r in cell.get("rejected_outliers", [])}
+        kept = [r for r in cell.get("per_repeat", []) if r["cell_id"] not in dropped]
+        samples.append(np.array([[r["throughput_per_s"], r["nvml_power_w"]] for r in kept]))
+    if all(len(s) >= 2 for s in samples):
+        rng = np.random.default_rng(seed)
+        found, at_top = [], 0
+        for _ in range(resamples):
+            means = np.array([s[rng.integers(len(s), size=len(s))].mean(axis=0) for s in samples])
+            efficiency = means[:, 0] / means[:, 1]
+            at_top += int(np.argmax(efficiency)) == len(pts) - 1
+            found.append(_best_efficiency_power(means[:, 1], efficiency))
+        low, high = np.percentile(found, [2.5, 97.5])
+        ci = {
+            "ci95_low_w": round(float(low), 3),
+            "ci95_high_w": round(float(high), 3),
+            "no_knee_share": round(at_top / resamples, 4),
+        }
     return {
         "workload": cells[0]["workload"],
         "clock_label": cells[0]["clock_label"],
-        "method": method,
-        "power_limit_w": float(x[knee_idx]),
-        "power_w": float(p_meas[knee_idx]),
-        "throughput_per_s": float(y[knee_idx]),
-        "perf_per_watt": float(perf_w[knee_idx]),
-        "peak_power_limit_w": peak_plimit,
-        "peak_power_w": float(p_meas[peak_idx]),
-        "peak_throughput_per_s": peak_throughput,
-        "peak_perf_per_watt": float(perf_w[peak_idx]),
-        "max_efficiency_power_limit_w": float(x[best_idx]),
-        "max_efficiency_power_w": float(p_meas[best_idx]),
-        "max_efficiency_throughput_pct": round(100.0 * y[best_idx] / peak_throughput, 3),
-        "throughput_pct_of_peak": round(100.0 * y[knee_idx] / peak_throughput, 3),
-        "power_pct_of_peak": round(100.0 * x[knee_idx] / peak_plimit, 3),
-        "marginal_fraction": marginal_fraction,
+        "method": "highest measured throughput per watt; percentile bootstrap over repeats",
+        "has_knee": best != len(pts) - 1,
+        "power_limit_w": float(limits[best]),
+        "power_w": float(watts[best]),
+        "best_power_estimate_w": round(_best_efficiency_power(watts, perf_w), 3),
+        **ci,
+        "throughput_per_s": float(tp[best]),
+        "perf_per_watt": float(perf_w[best]),
+        "peak_power_limit_w": float(limits[peak]),
+        "peak_power_w": float(watts[peak]),
+        "peak_throughput_per_s": float(tp[peak]),
+        "peak_perf_per_watt": float(perf_w[peak]),
+        "throughput_pct_of_peak": round(100.0 * tp[best] / tp[peak], 3),
+        "power_pct_of_peak": round(100.0 * watts[best] / watts[peak], 3),
     }
 
 
@@ -395,14 +406,11 @@ def analyze_run(
     grid_hz = float(sampling.get("align_grid_hz", 20.0))
     bias_threshold = float(sampling.get("bias_threshold_pct", 5.0))
     outlier_z = float(sweep_cfg.get("outlier_z", 3.5))
-    analysis_cfg = cfg_dict.get("analysis", {})
-    knee_fraction = float(analysis_cfg.get("knee_marginal_fraction", 0.9))
     if config_path:
         cfg = load_config(config_path)
         grid_hz = cfg.sampling.align_grid_hz
         bias_threshold = cfg.sampling.bias_threshold_pct
         outlier_z = cfg.sweep.outlier_z
-        knee_fraction = cfg.analysis.knee_marginal_fraction
 
     # Only a run that declares it had no sensor may skip alignment; missing
     # sensor data in any other run is still an error.
@@ -555,7 +563,7 @@ def analyze_run(
         if len(group) < 3:
             continue
         try:
-            k = knee(group, marginal_fraction=knee_fraction)
+            k = knee(group)
         except (ValueError, np.linalg.LinAlgError) as exc:
             logger.warning("knee fit failed for %s: %s", group_key, exc)
             continue
@@ -586,7 +594,6 @@ def analyze_run(
         "alignment": alignment_summary,
         "cells": cells,
         "analysis": {
-            "knee_marginal_fraction": knee_fraction,
             "knees": knees,
             "cv_power_nvml": _cv_summary(cells),
         },
