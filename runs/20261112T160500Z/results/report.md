@@ -111,21 +111,11 @@ workloads:
 - Measurement source: **synthetic**
 - GPU: Synthetic Phoenix X24 (emulated) (synthetic backend, driver synthetic-1.0)
 - Sensor: synthetic-ina219 on synthetic://ina219, shunt 0.005 Ω
-- Host: Abhirams-MacBook-Air.local, macOS-27.2.1-arm64-arm-64bit, 8 CPUs
+- Host: not recorded, macOS-27.2.1-arm64-arm-64bit, 8 CPUs
 - Versions: PyYAML 6.0.3, matplotlib 3.11.2, numpy 2.4.6, pandas 3.1.1, pydantic 2.14.3, pynvml 13.0.1, pyserial 3.5, python 3.11.14, wattbench 0.1.0
 - Git commit: beaf8e6 (dirty=True)
 - Config hash: 149fcf028321490a
 - Captured: 2026-11-12T15:50:59+00:00
-
-Top background processes by CPU at sweep start:
-
-```
-  50.1%  Python
-  37.3%  WindowServer
-  13.7%  Google Chrome
-  12.4%  opencode-cli
-   9.0%  OpenCode Helper
-```
 
 ## Method notes
 
