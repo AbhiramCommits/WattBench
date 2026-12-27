@@ -132,6 +132,8 @@ def collect_provenance(cfg: RigConfig, gpu: GpuDevice, sensor: PowerSensor) -> d
         and sensor_info.get("source") in ("hardware", "none")
         else "synthetic"
     )
+    # A synthetic run says nothing about the host, so it leaves out what identifies it.
+    on_hardware = source == "hardware"
     return {
         "source": source,
         "sources": {
@@ -141,7 +143,7 @@ def collect_provenance(cfg: RigConfig, gpu: GpuDevice, sensor: PowerSensor) -> d
         "gpu": gpu_info,
         "sensor": sensor_info,
         "host": {
-            "hostname": socket.gethostname(),
+            "hostname": socket.gethostname() if on_hardware else "not recorded",
             "platform": platform.platform(),
             "system": platform.system(),
             "kernel": platform.release(),
@@ -155,7 +157,7 @@ def collect_provenance(cfg: RigConfig, gpu: GpuDevice, sensor: PowerSensor) -> d
         "config": cfg.to_dict(),
         "sensor_port": cfg.sensor.port,
         "shunt_ohms": cfg.sensor.shunt_ohms,
-        "background_processes_top_cpu": _top_processes(),
+        "background_processes_top_cpu": _top_processes() if on_hardware else [],
         "captured_utc": utc_now_iso(),
     }
 

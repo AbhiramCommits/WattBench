@@ -98,3 +98,13 @@ def test_provenance_records_process_names_without_directories(
         lambda *a, **k: runner.subprocess.CompletedProcess(a, 0, stdout=listing, stderr=""),
     )
     assert [p["command"] for p in runner._top_processes()] == ["My Tool", "kworker/0:1"]
+
+
+def test_synthetic_runs_do_not_record_the_host_or_its_processes() -> None:
+    cfg = _config()
+    gpu = SyntheticGpu()
+    sensor = runner.get_sensor(mode="synthetic", gpu=gpu)
+    provenance = runner.collect_provenance(cfg, gpu, sensor)
+    assert provenance["source"] == "synthetic"
+    assert provenance["host"]["hostname"] == "not recorded"
+    assert provenance["background_processes_top_cpu"] == []
